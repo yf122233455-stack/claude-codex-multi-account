@@ -20,7 +20,7 @@ command -v swift >/dev/null 2>&1 || {
 APP="dist/Claude Profiles.app"
 
 echo "==> Building the native SwiftUI app (Profiles binary, release)"
-( cd app && swift build -c release )
+( cd app && swift build -c release "$@" )
 BIN="app/.build/release/Profiles"
 [ -f "$BIN" ] || { echo "missing $BIN — swift build did not produce the Profiles binary" >&2; exit 1; }
 
@@ -28,6 +28,9 @@ rm -rf dist && mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 cp src/Info.plist             "$APP/Contents/Info.plist"
 cp "$BIN"                     "$APP/Contents/MacOS/Profiles"
+cp -R "$(dirname "$BIN")/Profiles_ProfilesUI.bundle" "$APP/Contents/Resources/"
+cp -R src/zh-Hans.lproj        "$APP/Contents/Resources/"
+cp LICENSE NOTICE             "$APP/Contents/Resources/"
 cp src/engine.sh             "$APP/Contents/Resources/engine.sh"
 cp src/badge-icon.applescript "$APP/Contents/Resources/badge-icon.applescript"
 chmod +x "$APP/Contents/MacOS/Profiles" "$APP/Contents/Resources/engine.sh"

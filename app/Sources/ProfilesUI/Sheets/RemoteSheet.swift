@@ -52,12 +52,12 @@ public struct RemoteSheet: View {
                 // started/reused it), so a missing error means there's a session to
                 // stop. This is the only "turn Remote OFF" affordance.
                 if info.error == nil {
-                    Button { onStop() } label: { Text("Stop session") }
+                    Button { onStop() } label: { Text(L10n.text("Stop session")) }
                         .buttonStyle(PillButtonStyle(.neutral))
                         .accessibilityIdentifier("remote-stop")
                 }
                 Spacer(minLength: 0)
-                Button { onClose() } label: { Text("Done") }
+                Button { onClose() } label: { Text(L10n.text("Done")) }
                     .buttonStyle(PillButtonStyle(.neutral))
                     .keyboardShortcut(.cancelAction)
                     .accessibilityIdentifier("remote-done")
@@ -72,14 +72,14 @@ public struct RemoteSheet: View {
 
     private var header: some View {
         HStack(spacing: Theme.Space.sm) {
-            Text("Remote access — \(name)")
+            Text(L10n.format("Remote access — %@", name))
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(Theme.text)
                 .lineLimit(1)
             if info.error == nil && info.alreadyRunning {
                 HStack(spacing: 4) {
                     Circle().fill(Theme.mint).frame(width: 6, height: 6)
-                    Text("live")
+                    Text(L10n.text("live"))
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(Theme.mint)
                 }
@@ -93,18 +93,18 @@ public struct RemoteSheet: View {
 
     private var connectBody: some View {
         VStack(alignment: .leading, spacing: Theme.Space.lg) {
-            Text("Attach to this profile’s Claude Code session from another machine. Paste a command, or scan the code.")
+            Text(L10n.text("Attach to this profile’s Claude Code session from another machine. Paste a command, or scan the code."))
                 .font(.system(size: 12))
                 .foregroundStyle(Theme.text2)
                 .fixedSize(horizontal: false, vertical: true)
 
             HStack(alignment: .top, spacing: Theme.Space.lg) {
                 VStack(alignment: .leading, spacing: Theme.Space.md) {
-                    commandBlock(label: "On the same network",
+                    commandBlock(label: L10n.text("On the same network"),
                                  command: info.localCommand,
                                  id: "remote-copy-local")
                     if let ts = info.tailscaleCommand {
-                        commandBlock(label: "From any network (Tailscale)",
+                        commandBlock(label: L10n.text("From any network (Tailscale)"),
                                      command: ts,
                                      id: "remote-copy-tailscale")
                     }
@@ -130,7 +130,7 @@ public struct RemoteSheet: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Button { onCopy(command) } label: { Text("Copy") }
+                Button { onCopy(command) } label: { Text(L10n.text("Copy")) }
                     .buttonStyle(PillButtonStyle(.neutral))
                     .accessibilityIdentifier(id)
             }
@@ -158,7 +158,7 @@ public struct RemoteSheet: View {
                     .padding(Theme.Space.sm)
                     .background(Color.white)
                     .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.button, style: .continuous))
-                Text("Scan to attach")
+                Text(L10n.text("Scan to attach"))
                     .font(.system(size: 10))
                     .foregroundStyle(Theme.text3)
             }
@@ -176,7 +176,7 @@ public struct RemoteSheet: View {
                 HStack(spacing: 5) {
                     Image(systemName: showSteps ? "chevron.down" : "chevron.right")
                         .font(.system(size: 9, weight: .semibold))
-                    Text("Show iPad / Tailscale setup")
+                    Text(L10n.text("Show iPad / Tailscale setup"))
                 }
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(Theme.text2)
@@ -193,7 +193,7 @@ public struct RemoteSheet: View {
                                 .font(.system(size: 11, weight: .semibold))
                                 .foregroundStyle(Theme.text3)
                                 .frame(width: 16, alignment: .trailing)
-                            Text(step)
+                            Text(L10n.text(step))
                                 .font(.system(size: 11))
                                 .foregroundStyle(Theme.text2)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -219,7 +219,7 @@ public struct RemoteSheet: View {
             Image(systemName: "exclamationmark.triangle.fill")
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(Theme.amber)
-            Text(message)
+            Text(L10n.text(message))
                 .font(.system(size: 12))
                 .foregroundStyle(Theme.text2)
                 .fixedSize(horizontal: false, vertical: true)

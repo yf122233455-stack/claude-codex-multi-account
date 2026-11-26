@@ -45,7 +45,7 @@ public enum Arrange {
         var result = ArrangeResult()
         let frames = stackFrames(in: bounds, count: targets.count)
         guard frames.count == targets.count else {
-            result.skipped.append("Nothing to arrange.")
+            result.skipped.append(L10n.text("Nothing to arrange."))
             return result
         }
         let primaryHeight = NSScreen.screens.first?.frame.height ?? bounds.maxY
@@ -56,10 +56,10 @@ public enum Arrange {
             switch target {
             case .desktop(let slug, let pid):
                 if placeDesktop(pid: pid, rect: rect) { result.placed += 1 }
-                else { result.skipped.append("\(slug): no window to move") }
+                else { result.skipped.append(L10n.format("%@: no window to move", slug)) }
             case .terminal(let slug, let tty):
                 if placeTerminal(slug: slug, tty: tty, rect: rect) { result.placed += 1 }
-                else { result.skipped.append("\(slug): terminal not placed") }
+                else { result.skipped.append(L10n.format("%@: terminal not placed", slug)) }
             }
         }
         return result

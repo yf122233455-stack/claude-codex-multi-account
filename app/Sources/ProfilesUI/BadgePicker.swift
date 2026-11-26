@@ -27,7 +27,7 @@ public struct BadgePicker: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.sm) {
-            Text("BADGE")
+            Text(L10n.text("BADGE"))
                 .font(.system(size: 10, weight: .semibold))
                 .tracking(0.6)
                 .foregroundStyle(Theme.text3)

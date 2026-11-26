@@ -44,6 +44,7 @@ struct ProfilesCoreTestsMain {
         await runSuite("StackPlanTests", StackPlanTests.allTests, &tally)
         await runSuite("SignInTests", SignInTests.allTests, &tally)
         await runSuite("RouteTests", RouteTests.allTests, &tally)
+        await runSuite("CodexProfileStorageTests", CodexProfileStorageTests.allTests, &tally)
         print("Executed \(tally.passed + tally.failed) tests, with \(tally.failed) failures")
         exit(tally.failed == 0 ? 0 : 1)
     }

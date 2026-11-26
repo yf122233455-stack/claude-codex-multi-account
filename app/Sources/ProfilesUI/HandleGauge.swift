@@ -33,7 +33,7 @@ public struct HandleGauge: View {
     private var glyphColor: Color { leaking ? Theme.amber : Theme.text3 }
 
     private var label: String {
-        leaking ? "\(used) leaked" : formatHandles(used: used, max: max)
+        L10n.format(leaking ? "%lld leaked" : "%lld handles", used)
     }
 
     private var labelColor: Color { leaking ? Theme.amber : Theme.text3 }
@@ -66,7 +66,7 @@ public struct HandleGauge: View {
                     HStack(spacing: 2) {
                         Image(systemName: "arrow.up")
                             .font(.system(size: 9, weight: .bold))
-                        Text("climbing")
+                        Text(L10n.text("climbing"))
                             .font(.system(size: 11))
                     }
                     .foregroundStyle(Theme.amber)
@@ -74,6 +74,6 @@ public struct HandleGauge: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Handle pool \(used) of \(max)")
+        .accessibilityLabel(L10n.format("Handle pool %lld of %lld", used, max))
     }
 }

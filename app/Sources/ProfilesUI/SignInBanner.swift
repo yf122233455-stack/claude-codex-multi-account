@@ -22,13 +22,15 @@ public struct SignInBanner: View {
     }
 
     private var headline: String {
-        if let targetName { return "Signing in to \(targetName)" }
-        return "A sign-in is in progress"
+        if let targetName { return L10n.format("Signing in to %@", targetName) }
+        return L10n.text("A sign-in is in progress")
     }
 
     private var detail: String {
-        let n = closedCount == 1 ? "1 other Claude is" : "\(closedCount) other Claudes are"
-        return "\(n) closed so the login lands here. Restore reopens them, still signed in."
+        if closedCount == 1 {
+            return L10n.text("One other Claude is closed so the login lands here. Restore reopens it, still signed in.")
+        }
+        return L10n.format("%lld other Claudes are closed so the login lands here. Restore reopens them, still signed in.", closedCount)
     }
 
     public var body: some View {
@@ -45,10 +47,10 @@ public struct SignInBanner: View {
                     .foregroundStyle(Theme.text2)
             }
             Spacer(minLength: Theme.Space.md)
-            Button("Dismiss", action: onDismiss)
+            Button(L10n.text("Dismiss"), action: onDismiss)
                 .buttonStyle(PillButtonStyle(.neutral))
                 .accessibilityIdentifier("signin-banner-dismiss")
-            Button("Restore", action: onRestore)
+            Button(L10n.text("Restore"), action: onRestore)
                 .buttonStyle(PillButtonStyle(.prominentCoral))
                 .accessibilityIdentifier("signin-banner-restore")
         }

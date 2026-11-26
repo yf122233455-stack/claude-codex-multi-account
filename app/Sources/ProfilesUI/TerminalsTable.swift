@@ -5,8 +5,8 @@ import ProfilesCore
 /// `-1` (unknown) → "—"; < 60s → "active"; else "Nm idle".
 func formatIdle(_ seconds: Int) -> String {
     if seconds < 0 { return "—" }
-    if seconds < 60 { return "active" }
-    return "\(seconds / 60)m idle"
+    if seconds < 60 { return L10n.text("active") }
+    return L10n.format("%lldm idle", seconds / 60)
 }
 
 /// The running/default inspector's terminals drill-down: an eyebrow ("TERMINALS · N")
@@ -32,13 +32,13 @@ public struct TerminalsTable: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.sm) {
-            Text("TERMINALS · \(terminals.count)")
+            Text(L10n.format("TERMINALS · %lld", terminals.count))
                 .font(.system(size: 10, weight: .semibold))
                 .tracking(0.6)
                 .foregroundStyle(Theme.text3)
 
             if terminals.isEmpty {
-                Text("No terminals open.")
+                Text(L10n.text("No terminals open."))
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.text3)
                     .padding(.vertical, Theme.Space.xs)
@@ -124,7 +124,7 @@ private struct TerminalRow: View {
                 }
             }
         } label: {
-            Text(isArmed ? "Confirm" : "Close")
+            Text(isArmed ? L10n.text("Confirm") : L10n.text("Close"))
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(isArmed ? Color.black.opacity(0.85) : Theme.text2)
                 .padding(.horizontal, Theme.Space.sm)

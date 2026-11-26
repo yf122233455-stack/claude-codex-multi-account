@@ -40,15 +40,15 @@ public struct KPIStripView: View {
         HStack(spacing: 0) {
             memoryCell
             divider
-            countCell(eyebrow: "RUNNING",
+            countCell(eyebrow: L10n.text("RUNNING"),
                       value: "\(runningCount)/\(totalCount)",
                       tint: Theme.text)
             divider
-            countCell(eyebrow: "TOTAL CPU",
+            countCell(eyebrow: L10n.text("TOTAL CPU"),
                       value: formatCPU(totalCPU),
                       tint: Theme.text)
             divider
-            countCell(eyebrow: "TERMINALS",
+            countCell(eyebrow: L10n.text("TERMINALS"),
                       value: "\(totalTerminals)",
                       tint: Theme.text)
             divider
@@ -83,7 +83,7 @@ public struct KPIStripView: View {
 
     private var memoryCell: some View {
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
-            eyebrow("MEMORY IN USE")
+            eyebrow(L10n.text("MEMORY IN USE"))
             Text(formatMemoryMB(totalMem))
                 .font(.title2.weight(.medium))
                 .monospacedDigit()
@@ -92,9 +92,9 @@ public struct KPIStripView: View {
             RoundedRectangle(cornerRadius: 1.5)
                 .fill(Theme.memLine)
                 .frame(width: 48, height: 3)
-            (Text("across ").foregroundColor(Theme.text3)
+            (Text(L10n.text("across ")).foregroundColor(Theme.text3)
              + Text("\(runningCount)").foregroundColor(Theme.mint)
-             + Text(" running").foregroundColor(Theme.text3))
+             + Text(L10n.text(" running")).foregroundColor(Theme.text3))
                 .font(.system(size: 11))
                 .monospacedDigit()
         }
@@ -114,7 +114,7 @@ public struct KPIStripView: View {
 
     private var handleCell: some View {
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
-            eyebrow("HANDLE POOL")
+            eyebrow(L10n.text("HANDLE POOL"))
             Text("\(worstHandle.used)/\(worstHandle.max)")
                 .font(.title2.weight(.medium))
                 .monospacedDigit()

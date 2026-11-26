@@ -8,6 +8,8 @@ struct ProfilesApp: App {
         engine: EngineClient(enginePath: resolveEnginePath()),
         clock: RealClock()
     )
+    @State private var codexAccounts = CodexAccounts()
+    @Environment(\.openWindow) private var openWindow
     @State private var selection: String?
     /// The detail column's master-detail navigation stack. Empty = the overview
     /// (card grid / list); a single pushed slug = that profile's maximized detail
@@ -32,7 +34,7 @@ struct ProfilesApp: App {
     @State private var routingEnabled = URLRouter.isEnabled()
 
     var body: some Scene {
-        WindowGroup("Claude Profiles") {
+        WindowGroup("Claude Profiles + Codex") {
             // Tile-first: no sidebar. The overview is the card grid or the list;
             // a card's "Details ›" (or a list row) pushes the detail page.
             DashboardView(store: store, selection: $selection, navPath: $navPath,
@@ -40,14 +42,14 @@ struct ProfilesApp: App {
                           onRemote: { slug in presentRemote(slug) },
                           onNewProfile: { activeSheet = .newProfile },
                           onCardAction: { action, slug in handleCardAction(action, slug) })
-                .navigationTitle("Profiles")
+                .navigationTitle(L10n.text("Profiles"))
                 .toolbar {
                     ToolbarItem(placement: .navigation) {
                         Image(systemName: "square.on.square")
                             .foregroundStyle(Theme.coral)
                     }
                     ToolbarItem(placement: .principal) {
-                        Picker("View", selection: $viewMode) {
+                        Picker(L10n.text("View"), selection: $viewMode) {
                             ForEach(ProfileViewMode.allCases) { mode in
                                 Image(systemName: mode.symbol)
                                     .accessibilityLabel(mode.label)
@@ -59,37 +61,50 @@ struct ProfilesApp: App {
                     }
                     ToolbarItemGroup(placement: .primaryAction) {
                         Menu {
-                            Button("Desktop windows") { arrange(.desktop) }
-                            Button("Terminals") { arrange(.terminals) }
+                            Button(L10n.text("Desktop windows")) { arrange(.desktop) }
+                            Button(L10n.text("Terminals")) { arrange(.terminals) }
                             Divider()
-                            Button("Everything") { arrange(.both) }
+                            Button(L10n.text("Everything")) { arrange(.both) }
                         } label: {
-                            Label("Stack", systemImage: "rectangle.split.2x1")
+                            Label(L10n.text("Stack"), systemImage: "rectangle.split.2x1")
                         }
                         .accessibilityIdentifier("toolbar-stack")
                         .pointerCursor()
 
                         Button { activeSheet = .cleanup } label: {
-                            Label("Cleanup", systemImage: "trash")
+                            Label(L10n.text("Cleanup"), systemImage: "trash")
                         }
                         .accessibilityIdentifier("toolbar-cleanup")
                         .pointerCursor()
 
                         Button { presentSettings() } label: {
-                            Label("Settings", systemImage: "gearshape")
+                            Label(L10n.text("Settings"), systemImage: "gearshape")
                         }
                         .keyboardShortcut(",", modifiers: .command)
                         .accessibilityIdentifier("toolbar-settings")
                         .pointerCursor()
 
                         Button { activeSheet = .newProfile } label: {
-                            Label("New Profile", systemImage: "plus")
+                            Label(L10n.text("New Profile"), systemImage: "plus")
                         }
                         .keyboardShortcut("n", modifiers: .command)
                         .accessibilityIdentifier("toolbar-new-profile")
                         .pointerCursor()
                     }
                 }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                HStack {
+                    Spacer()
+                    Button(action: showCodexAccounts) {
+                        Label(L10n.text("Codex Accounts"), systemImage: "person.crop.circle")
+                    }
+                    .buttonStyle(PillButtonStyle(.prominentCoral))
+                    .accessibilityIdentifier("main-codex-accounts")
+                }
+                .padding(.horizontal, Theme.Space.xl)
+                .padding(.vertical, Theme.Space.sm)
+                .background(Theme.canvas)
+            }
             .frame(minWidth: 640, maxWidth: .infinity, minHeight: 520, maxHeight: .infinity)
             .background(Theme.canvas)
             .preferredColorScheme(.dark)
@@ -116,7 +131,7 @@ struct ProfilesApp: App {
                 Button(pending.confirmLabel, role: pending.confirmRole) {
                     runCardAction(pending)
                 }
-                Button("Cancel", role: .cancel) { pendingCardAction = nil }
+                Button(L10n.text("Cancel"), role: .cancel) { pendingCardAction = nil }
             } message: { pending in
                 Text(pending.message)
             }
@@ -124,13 +139,24 @@ struct ProfilesApp: App {
         .windowToolbarStyle(.unified)
         // Min size follows the content's minimum, freely resizable above it.
         .windowResizability(.contentMinSize)
+        .commands {
+            CommandMenu("Codex") {
+                Button(L10n.text("Manage Codex Accounts…"), action: showCodexAccounts)
+            }
+        }
+
+        Window(L10n.text("Codex Accounts"), id: "codex-accounts") {
+            CodexAccountsSheet(accounts: codexAccounts)
+                .preferredColorScheme(.dark)
+        }
+        .windowResizability(.contentSize)
 
         // Menu-bar switcher. Shares the one `@Observable StatsStore` with the window,
         // so the running dots match by construction (no second poll loop). Rebuilds
         // from `store.profiles` each open; tapping a row raises that instance's
         // windows in-process (focus by PID — never the shared bundle id). The
         // template SF Symbol tints to the menu bar automatically.
-        MenuBarExtra("Claude Profiles", systemImage: "square.on.square") {
+        MenuBarExtra("Claude Profiles + Codex", systemImage: "square.on.square") {
             ForEach(sortProfiles(store.profiles)) { stat in
                 Button {
                     focusInstance(stat.effSlug)
@@ -138,24 +164,34 @@ struct ProfilesApp: App {
                     // `.menu` style renders these as native menu items; the running
                     // state reads as a mint-dot suffix (custom swatches don't survive
                     // the native menu), keeping the tell consistent with the window.
-                    Text(stat.running ? "\(stat.name)  ●" : stat.name)
+                    Text(stat.running ? "\(stat.displayName)  ●" : stat.displayName)
                 }
                 .accessibilityIdentifier("menubar-row-\(stat.effSlug)")
             }
             Divider()
-            Menu("Sign in with…") {
+            Menu(L10n.text("Sign in with…")) {
                 ForEach(sortProfiles(store.profiles)) { stat in
-                    Button(stat.name) { signIn(stat.effSlug, name: stat.name) }
+                    Button(stat.displayName) { signIn(stat.effSlug, name: stat.displayName) }
                         .accessibilityIdentifier("menubar-signin-\(stat.effSlug)")
                 }
             }
-            Button("Stack Windows") { arrange(.desktop) }
+            Menu("Codex") {
+                Button(codexAccounts.existingAccountTitle) { openCodex(nil) }
+                    .disabled(codexAccounts.switching)
+                ForEach(codexAccounts.accounts) { account in
+                    Button(account.name) { openCodex(account) }
+                        .disabled(codexAccounts.switching)
+                }
+                Divider()
+                Button(L10n.text("Manage Codex Accounts…"), action: showCodexAccounts)
+            }
+            Button(L10n.text("Stack Windows")) { arrange(.desktop) }
                 .accessibilityIdentifier("menubar-stack")
             Divider()
-            Button("New Profile") { activeSheet = .newProfile }
+            Button(L10n.text("New Profile")) { activeSheet = .newProfile }
                 .keyboardShortcut("n", modifiers: .command)
                 .accessibilityIdentifier("menubar-new-profile")
-            Button("Quit") { NSApplication.shared.terminate(nil) }
+            Button(L10n.text("Quit")) { NSApplication.shared.terminate(nil) }
                 .keyboardShortcut("q", modifiers: .command)
                 .accessibilityIdentifier("menubar-quit")
         }
@@ -182,7 +218,7 @@ struct ProfilesApp: App {
     @MainActor private func handleCardAction(_ action: CardAction, _ slug: String) {
         let stat = store.profiles.first { $0.effSlug == slug }
         let isDefault = stat?.isDefault ?? (slug == "default")
-        let name = stat?.name ?? slug
+        let name = stat?.displayName ?? slug
         switch action {
         case .quit:
             // Graceful — no confirmation needed.
@@ -257,10 +293,12 @@ struct ProfilesApp: App {
             return
         }
         let alert = NSAlert()
-        alert.messageText = "Sign in to \(name)?"
-        alert.informativeText = "macOS sends the browser login to only one running Claude, so the other \(others.count == 1 ? "one is" : "\(others.count) are") closed first. Restore reopens \(others.count == 1 ? "it" : "them"), still signed in. (Turn on sign-in routing in Settings to skip this.)"
-        alert.addButton(withTitle: "Close Others and Sign in")
-        alert.addButton(withTitle: "Cancel")
+        alert.messageText = L10n.format("Sign in to %@?", name)
+        alert.informativeText = others.count == 1
+            ? L10n.text("macOS sends the browser login to only one running Claude, so one other instance closes first. Restore reopens it, still signed in. (Turn on sign-in routing in Settings to skip this.)")
+            : L10n.format("macOS sends the browser login to only one running Claude, so %lld other instances close first. Restore reopens them, still signed in. (Turn on sign-in routing in Settings to skip this.)", others.count)
+        alert.addButton(withTitle: L10n.text("Close Others and Sign in"))
+        alert.addButton(withTitle: L10n.text("Cancel"))
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         Task {
             await store.beginSignIn(slug)
@@ -291,21 +329,21 @@ struct ProfilesApp: App {
                 }
             }
             guard !targets.isEmpty else {
-                notice("Nothing to stack", "Open at least one Claude, or start a Remote terminal session, first.")
+                notice(L10n.text("Nothing to stack"), L10n.text("Open at least one Claude, or start a Remote terminal session, first."))
                 return
             }
             let needsAX = targets.contains { if case .desktop = $0 { return true } else { return false } }
             if needsAX && !Arrange.isTrusted {
                 Arrange.requestTrust()
-                notice("Allow Accessibility to stack windows",
-                       "Claude Profiles needs Accessibility access to move Claude's windows. Turn it on in System Settings, Privacy & Security, Accessibility, then choose Stack again.")
+                notice(L10n.text("Allow Accessibility to stack windows"),
+                       L10n.text("Claude Profiles needs Accessibility access to move Claude's windows. Turn it on in System Settings, Privacy & Security, Accessibility, then choose Stack again."))
                 return
             }
             let screen = NSApp.keyWindow?.screen ?? NSScreen.main
             guard let bounds = screen?.visibleFrame else { return }
             let result = Arrange.stack(targets, in: bounds)
             if !result.skipped.isEmpty {
-                notice("Some windows weren't moved", result.skipped.joined(separator: "\n"))
+                notice(L10n.text("Some windows weren't moved"), result.skipped.joined(separator: "\n"))
             }
         }
     }
@@ -314,7 +352,7 @@ struct ProfilesApp: App {
         let a = NSAlert()
         a.messageText = title
         a.informativeText = text
-        a.addButton(withTitle: "OK")
+        a.addButton(withTitle: L10n.text("OK"))
         a.runModal()
     }
 
@@ -373,6 +411,22 @@ struct ProfilesApp: App {
         }
     }
 
+    @MainActor private func showCodexAccounts() {
+        codexAccounts.errorMessage = nil
+        NSApp.activate(ignoringOtherApps: true)
+        openWindow(id: "codex-accounts")
+    }
+
+    @MainActor private func openCodex(_ account: CodexAccount?) {
+        Task {
+            await codexAccounts.open(account)
+            if codexAccounts.errorMessage != nil {
+                NSApp.activate(ignoringOtherApps: true)
+                openWindow(id: "codex-accounts")
+            }
+        }
+    }
+
     @MainActor private func presentSettings() {
         Task {
             await store.loadConfig()
@@ -384,7 +438,7 @@ struct ProfilesApp: App {
         // Load the connect info (starts/reuses the screen session) BEFORE presenting
         // so the sheet opens already populated. The display name comes from the
         // matching profile (the engine's RemoteInfo carries only the slug).
-        let name = store.profiles.first { $0.effSlug == slug }?.name ?? slug
+        let name = store.profiles.first { $0.effSlug == slug }?.displayName ?? slug
         Task {
             let info = await store.remoteInfo(for: slug)
             loadedRemote = (name, info)
@@ -415,27 +469,27 @@ struct PendingCardAction: Identifiable {
 
     var title: String {
         switch action {
-        case .force: return "Force-quit \(name)?"
-        case .restart: return "Restart \(name)?"
-        case .quit: return "Quit \(name)?"
-        case .signIn: return "Sign in to \(name)?"
+        case .force: return L10n.format("Force-quit %@?", name)
+        case .restart: return L10n.format("Restart %@?", name)
+        case .quit: return L10n.format("Quit %@?", name)
+        case .signIn: return L10n.format("Sign in to %@?", name)
         }
     }
 
     var message: String {
         switch action {
-        case .force: return "Unsaved work in that Claude may be lost."
-        case .restart: return "Its windows and terminals close and reopen; login and chats are kept."
+        case .force: return L10n.text("Unsaved work in that Claude may be lost.")
+        case .restart: return L10n.text("Its windows and terminals close and reopen; login and chats are kept.")
         case .quit, .signIn: return ""
         }
     }
 
     var confirmLabel: String {
         switch action {
-        case .force: return "Force Quit"
-        case .restart: return "Restart"
-        case .quit: return "Quit"
-        case .signIn: return "Sign in"
+        case .force: return L10n.text("Force Quit")
+        case .restart: return L10n.text("Restart")
+        case .quit: return L10n.text("Quit")
+        case .signIn: return L10n.text("Sign in")
         }
     }
 

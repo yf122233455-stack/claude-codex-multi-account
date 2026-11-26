@@ -103,6 +103,8 @@ private func diff(golden: URL, actual: URL, tolerance: Double) -> (Bool, String)
 @main
 struct ProfilesSnapshotTestsMain {
     @MainActor static func main() {
+        // Keep the existing English goldens. Use -ClaudeProfilesLanguage zh-Hans to render Chinese.
+        UserDefaults.standard.register(defaults: ["ClaudeProfilesLanguage": "en"])
         let record = ProcessInfo.processInfo.environment["SNAPSHOT_RECORD"] == "1"
         try? FileManager.default.createDirectory(at: snapshotsDir, withIntermediateDirectories: true)
 

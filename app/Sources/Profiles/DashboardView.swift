@@ -93,7 +93,7 @@ struct DashboardView: View {
     @ViewBuilder private var signInBanner: some View {
         if let mode = store.signInMode {
             let name = mode.target.flatMap { t in
-                store.profiles.first { $0.effSlug == t }?.name
+                store.profiles.first { $0.effSlug == t }?.displayName
             }
             SignInBanner(
                 targetName: name,
@@ -170,7 +170,7 @@ struct DashboardView: View {
         } else {
             VStack {
                 Spacer()
-                Text("Select a profile")
+                Text(L10n.text("Select a profile"))
                     .font(.system(size: 13))
                     .foregroundStyle(Theme.text3)
                 Spacer()

@@ -31,11 +31,11 @@ public struct CleanTiers: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.sm) {
-            Text("STORAGE")
+            Text(L10n.text("STORAGE"))
                 .font(.system(size: 10, weight: .semibold))
                 .tracking(0.6)
                 .foregroundStyle(Theme.text3)
-            Text("Using \(formatDiskMB(disk)) on disk")
+            Text(L10n.format("Using %@ on disk", formatDiskMB(disk)))
                 .font(.system(size: 12))
                 .monospacedDigit()
                 .foregroundStyle(Theme.text2)
@@ -53,14 +53,14 @@ public struct CleanTiers: View {
             onClean(tier.key)
         } label: {
             VStack(alignment: .leading, spacing: 3) {
-                Text(tier.title)
+                Text(L10n.text(tier.title))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Theme.text)
-                Text(tier.desc)
+                Text(L10n.text(tier.desc))
                     .font(.system(size: 11))
                     .foregroundStyle(Theme.text2)
                     .lineLimit(1)
-                Text(tier.hint)
+                Text(L10n.text(tier.hint))
                     .font(.system(size: 10))
                     .foregroundStyle(Theme.text3)
                     .lineLimit(1)

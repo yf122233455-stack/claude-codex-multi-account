@@ -62,6 +62,23 @@ the extra accounts.
 the old dialog-menu interface instead — used for scripting, and an automatic
 fallback if the window can't open on your macOS version.)*
 
+## Switch Codex accounts on macOS
+
+Open the **Claude Profiles + Codex** disk image. In the main app window, select
+**Codex Accounts**. The app's **Codex** menu also includes **Manage Codex
+Accounts**. Give each additional account a label, then open it to sign in through
+ChatGPT Desktop. Choose the
+account from the Codex menu on subsequent launches. **Current Codex
+installation** opens the original installation.
+
+Switching requests a normal desktop quit before opening the selected login.
+Wait for running work to finish before switching. The accounts use the same
+local Codex project and conversation storage and separate login directories.
+Cloud conversations stay with their original account. **Open Project Folder**
+in the Codex Accounts window opens an existing directory in the active Codex
+account, including when the project sidebar has not loaded. This community
+build was tested with the local app-server bundled in ChatGPT Desktop.
+
 ## One thing to know about signing in
 
 When you sign in, your browser may try to open "Claude" — and macOS sometimes

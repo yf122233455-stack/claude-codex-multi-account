@@ -36,11 +36,11 @@ public struct CleanupSheet: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.lg) {
-            Text("Cleanup")
+            Text(L10n.text("Cleanup"))
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(Theme.text)
 
-            Text("Bulk maintenance across all profiles. None of these touch your data or sign-ins.")
+            Text(L10n.text("Bulk maintenance across all profiles. None of these touch your data or sign-ins."))
                 .font(.system(size: 12))
                 .foregroundStyle(Theme.text2)
                 .fixedSize(horizontal: false, vertical: true)
@@ -53,7 +53,7 @@ public struct CleanupSheet: View {
 
             HStack {
                 Spacer(minLength: 0)
-                Button { onClose() } label: { Text("Done") }
+                Button { onClose() } label: { Text(L10n.text("Done")) }
                     .buttonStyle(PillButtonStyle(.neutral))
                     .keyboardShortcut(.cancelAction)
                     .accessibilityIdentifier("cleanup-done")
@@ -68,9 +68,9 @@ public struct CleanupSheet: View {
 
     private var quitAllRow: some View {
         actionRow(
-            title: "Quit All Profiles",
-            sub: "Gracefully quits every running profile. The default Claude keeps running.",
-            actionLabel: "Quit All",
+            title: L10n.text("Quit All Profiles"),
+            sub: L10n.text("Gracefully quits every running profile. The default Claude keeps running."),
+            actionLabel: L10n.text("Quit All"),
             kind: .neutral,
             id: "cleanup-quitall"
         ) { onAction(.quitAll) }
@@ -78,9 +78,9 @@ public struct CleanupSheet: View {
 
     private var cleanAllRow: some View {
         actionRow(
-            title: "Clear Caches on Stopped",
-            sub: "Frees disk by clearing regenerable caches on stopped profiles. Running profiles are skipped.",
-            actionLabel: "Clear Caches",
+            title: L10n.text("Clear Caches on Stopped"),
+            sub: L10n.text("Frees disk by clearing regenerable caches on stopped profiles. Running profiles are skipped."),
+            actionLabel: L10n.text("Clear Caches"),
             kind: .neutral,
             id: "cleanup-cleanall"
         ) { onAction(.cleanAll) }
@@ -123,12 +123,12 @@ public struct CleanupSheet: View {
     private var emergencyRow: some View {
         HStack(alignment: .center, spacing: Theme.Space.md) {
             VStack(alignment: .leading, spacing: 3) {
-                Text("Emergency Stop")
+                Text(L10n.text("Emergency Stop"))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Self.dangerRed)
                 Text(isArmed
-                     ? "Force-quits ALL Claude instances including the default — unsaved work in any of them is lost."
-                     : "Force-quits all profile instances and the default. A last resort when something is wedged.")
+                     ? L10n.text("Force-quits ALL Claude instances including the default — unsaved work in any of them is lost.")
+                     : L10n.text("Force-quits all profile instances and the default. A last resort when something is wedged."))
                     .font(.system(size: 11))
                     .foregroundStyle(isArmed ? Self.dangerRed.opacity(0.9) : Theme.text3)
                     .fixedSize(horizontal: false, vertical: true)
@@ -162,7 +162,7 @@ public struct CleanupSheet: View {
                 }
             }
         } label: {
-            Text(isArmed ? "Confirm Stop" : "Emergency Stop")
+            Text(isArmed ? L10n.text("Confirm Stop") : L10n.text("Emergency Stop"))
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(isArmed ? Color.white.opacity(0.95) : Self.dangerRed)
                 .padding(.horizontal, Theme.Space.md)

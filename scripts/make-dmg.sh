@@ -15,6 +15,10 @@ set -euo pipefail
 
 APP="${1:?usage: make-dmg.sh \"/path/to/Claude Profiles.app\"}"
 NAME=$(basename "$APP" .app)
+VOLUME_NAME=$(/usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" "$APP/Contents/Info.plist" 2>/dev/null) || VOLUME_NAME="$NAME"
+if VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Contents/Info.plist" 2>/dev/null); then
+    VOLUME_NAME="$VOLUME_NAME $VERSION"
+fi
 STAGE=$(mktemp -d)
 trap 'rm -rf "$STAGE"' EXIT
 
@@ -22,5 +26,5 @@ cp -R "$APP" "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
 [ -f "$(dirname "$APP")/INSTALL.md" ] && cp "$(dirname "$APP")/INSTALL.md" "$STAGE/Read Me First.md"
 
-hdiutil create -volname "$NAME" -srcfolder "$STAGE" -ov -format UDZO "${NAME// /-}.dmg"
+hdiutil create -volname "$VOLUME_NAME" -srcfolder "$STAGE" -ov -format UDZO "${NAME// /-}.dmg"
 echo "Built ${NAME// /-}.dmg"

@@ -97,14 +97,14 @@ public struct ProfileCardView: View {
         HStack(spacing: Theme.Space.md) {
             BadgeDisc(stat: stat, size: 34)
             VStack(alignment: .leading, spacing: 1) {
-                Text(stat.name)
+                Text(stat.displayName)
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(Theme.text)
                     .lineLimit(1)
                 if stat.isDefault {
                     HStack(spacing: 3) {
                         Image(systemName: "lock.fill").font(.system(size: 8))
-                        Text("System")
+                        Text(L10n.text("System"))
                     }
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(Theme.text3)
@@ -137,11 +137,11 @@ public struct ProfileCardView: View {
                 .accessibilityIdentifier("card-\(stat.effSlug)-overflow")
         } else {
             Menu {
-                Button("Sign in with this account") { onCardAction(.signIn) }
+                Button(L10n.text("Sign in with this account")) { onCardAction(.signIn) }
                 Divider()
-                Button("Restart") { onCardAction(.restart) }
-                Button("Quit") { onCardAction(.quit) }
-                Button("Force Quit", role: .destructive) { onCardAction(.force) }
+                Button(L10n.text("Restart")) { onCardAction(.restart) }
+                Button(L10n.text("Quit")) { onCardAction(.quit) }
+                Button(L10n.text("Force Quit"), role: .destructive) { onCardAction(.force) }
             } label: {
                 overflowGlyph
             }
@@ -179,8 +179,8 @@ public struct ProfileCardView: View {
     private var statusLine: some View {
         HStack(spacing: Theme.Space.sm) {
             StatusDot(running: true)
-            (Text("Running").foregroundColor(Theme.mint)
-             + Text(" · \(stat.procs) Procs · \(stat.ptys) Terminals").foregroundColor(Theme.text3))
+            (Text(L10n.text("Running")).foregroundColor(Theme.mint)
+             + Text(L10n.format(" · %lld Procs · %lld Terminals", stat.procs, stat.ptys)).foregroundColor(Theme.text3))
                 .font(.system(size: 12))
                 .monospacedDigit()
         }
@@ -189,7 +189,7 @@ public struct ProfileCardView: View {
     private var metricRow: some View {
         HStack(alignment: .top, spacing: Theme.Space.lg) {
             metricCell(eyebrow: "CPU", value: formatCPU(stat.cpu), series: cpu, tint: Theme.cpuLine)
-            metricCell(eyebrow: "MEMORY", value: formatMemoryMB(stat.mem), series: mem, tint: Theme.memLine)
+            metricCell(eyebrow: L10n.text("MEMORY"), value: formatMemoryMB(stat.mem), series: mem, tint: Theme.memLine)
         }
     }
 
@@ -213,7 +213,7 @@ public struct ProfileCardView: View {
             Button {
                 onShowWindow(stat.effSlug)
             } label: {
-                Text("Show Window")
+                Text(L10n.text("Show Window"))
             }
             .buttonStyle(PillButtonStyle(.mint))
             .accessibilityIdentifier("card-\(stat.effSlug)-showwindow")
@@ -225,7 +225,7 @@ public struct ProfileCardView: View {
                     if stat.remote {
                         Circle().fill(Theme.mint).frame(width: 6, height: 6)
                     }
-                    Text("Remote")
+                    Text(L10n.text("Remote"))
                 }
             }
             .buttonStyle(PillButtonStyle(.neutral))
@@ -237,7 +237,7 @@ public struct ProfileCardView: View {
                 onDetails(stat.effSlug)
             } label: {
                 HStack(spacing: 2) {
-                    Text("Details")
+                    Text(L10n.text("Details"))
                     Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold))
                 }
                 .foregroundStyle(Theme.text2)
@@ -255,7 +255,7 @@ public struct ProfileCardView: View {
         VStack(alignment: .leading, spacing: Theme.Space.md) {
             HStack(spacing: Theme.Space.sm) {
                 StatusDot(running: false)
-                Text("Stopped · opened \(stat.opens)× · last \(stat.last)")
+                Text(L10n.format("Stopped · opened %lld× · last %@", stat.opens, stat.last))
                     .font(.system(size: 12))
                     .monospacedDigit()
                     .foregroundStyle(Theme.text3)
@@ -266,7 +266,7 @@ public struct ProfileCardView: View {
                     .monospacedDigit()
                     .foregroundStyle(Theme.text2)
             } label: {
-                Text("Disk")
+                Text(L10n.text("Disk"))
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.text3)
             }
@@ -274,7 +274,7 @@ public struct ProfileCardView: View {
             HStack(spacing: Theme.Space.sm) {
                 Button {
                     onOpen(stat.effSlug)
-                } label: { Text("Open") }
+                } label: { Text(L10n.text("Open")) }
                     .buttonStyle(PillButtonStyle(.mint))
                     .accessibilityIdentifier("card-\(stat.effSlug)-open")
                 Spacer(minLength: 0)
@@ -282,7 +282,7 @@ public struct ProfileCardView: View {
                     onDetails(stat.effSlug)
                 } label: {
                     HStack(spacing: 2) {
-                        Text("Details")
+                        Text(L10n.text("Details"))
                         Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold))
                     }
                     .foregroundStyle(Theme.text2)
@@ -308,11 +308,11 @@ public struct ProfileCardView: View {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(Theme.amber)
-                Text("\(stat.ptmx) leaked")
+                Text(L10n.format("%lld leaked", stat.ptmx))
                     .font(.system(size: 11, weight: .medium))
                     .monospacedDigit()
                     .foregroundStyle(Theme.amber)
-                Text("· read-only, can't restart the default")
+                Text(L10n.text("· read-only, can't restart the default"))
                     .font(.system(size: 11))
                     .foregroundStyle(Theme.text3)
             }
@@ -322,11 +322,11 @@ public struct ProfileCardView: View {
                 Image(systemName: "lock.fill")
                     .font(.system(size: 10))
                     .foregroundStyle(Theme.text3)
-                Text("Read-only · protected")
+                Text(L10n.text("Read-only · protected"))
                     .font(.system(size: 11))
                     .foregroundStyle(Theme.text3)
                     .layoutPriority(1)
-                Text("· \(stat.ptmx) handles")
+                Text(L10n.format("· %lld handles", stat.ptmx))
                     .font(.system(size: 11))
                     .monospacedDigit()
                     .foregroundStyle(Theme.text4)
@@ -349,7 +349,7 @@ public struct ProfileCardView: View {
             HStack(spacing: Theme.Space.sm) {
                 Button {
                     onShowWindow(stat.effSlug)
-                } label: { Text("Show Window") }
+                } label: { Text(L10n.text("Show Window")) }
                     .buttonStyle(PillButtonStyle(.mint))
                     .accessibilityIdentifier("card-default-showwindow")
                 Button {
@@ -357,7 +357,7 @@ public struct ProfileCardView: View {
                 } label: {
                     HStack(spacing: 5) {
                         if stat.remote { Circle().fill(Theme.mint).frame(width: 6, height: 6) }
-                        Text("Remote")
+                        Text(L10n.text("Remote"))
                     }
                 }
                 .buttonStyle(PillButtonStyle(.neutral))
@@ -367,7 +367,7 @@ public struct ProfileCardView: View {
                     onDetails(stat.effSlug)
                 } label: {
                     HStack(spacing: 2) {
-                        Text("Details")
+                        Text(L10n.text("Details"))
                         Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold))
                     }
                     .foregroundStyle(Theme.text2)
@@ -396,7 +396,7 @@ public struct ProfileCardView: View {
         VStack(alignment: .leading, spacing: Theme.Space.md) {
             HStack(spacing: Theme.Space.sm) {
                 StatusDot(running: false)
-                Text("Stopped · default instance")
+                Text(L10n.text("Stopped · default instance"))
                     .font(.system(size: 12))
                     .monospacedDigit()
                     .foregroundStyle(Theme.text3)
@@ -405,14 +405,14 @@ public struct ProfileCardView: View {
                 Image(systemName: "lock.fill")
                     .font(.system(size: 10))
                     .foregroundStyle(Theme.text3)
-                Text("Read-only · default instance is protected")
+                Text(L10n.text("Read-only · default instance is protected"))
                     .font(.system(size: 11))
                     .foregroundStyle(Theme.text3)
             }
             HStack(spacing: Theme.Space.sm) {
                 Button {
                     onOpen(stat.effSlug)
-                } label: { Text("Open") }
+                } label: { Text(L10n.text("Open")) }
                     .buttonStyle(PillButtonStyle(.mint))
                     .accessibilityIdentifier("card-default-open")
                 Button {
@@ -420,7 +420,7 @@ public struct ProfileCardView: View {
                 } label: {
                     HStack(spacing: 5) {
                         if stat.remote { Circle().fill(Theme.mint).frame(width: 6, height: 6) }
-                        Text("Remote")
+                        Text(L10n.text("Remote"))
                     }
                 }
                 .buttonStyle(PillButtonStyle(.neutral))

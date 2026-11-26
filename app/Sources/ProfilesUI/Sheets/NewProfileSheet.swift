@@ -39,15 +39,21 @@ public struct NewProfileSheet: View {
     private static let colorNames = ["blue", "mint", "amber", "purple", "pink", "teal"]
     private var previewColorName: String { Self.colorNames[previewIndex] }
     /// "an" before a vowel-initial color name (amber), "a" otherwise.
-    private var previewArticle: String { "aeiou".contains(previewColorName.first ?? "x") ? "an" : "a" }
+    private var previewCaption: String {
+        let color = L10n.text(previewColorName)
+        if "aeiou".contains(previewColorName.first ?? "x") {
+            return L10n.format("‘%@’ gets an %@ badge with %@.", trimmed, color, previewInitial)
+        }
+        return L10n.format("‘%@’ gets a %@ badge with %@.", trimmed, color, previewInitial)
+    }
 
     public var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.lg) {
-            Text("New profile")
+            Text(L10n.text("New profile"))
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(Theme.text)
 
-            Text("Each profile is a separate Claude Desktop with its own login. Pick a name — it gets a colored badge so you can tell its Dock icon apart.")
+            Text(L10n.text("Each profile is a separate Claude Desktop with its own login. Pick a name — it gets a colored badge so you can tell its Dock icon apart."))
                 .font(.system(size: 12))
                 .foregroundStyle(Theme.text2)
                 .fixedSize(horizontal: false, vertical: true)
@@ -55,11 +61,11 @@ public struct NewProfileSheet: View {
             identityRow
 
             if canCreate {
-                Text("‘\(trimmed)’ gets \(previewArticle) \(previewColorName) badge with \(previewInitial).")
+                Text(previewCaption)
                     .font(.system(size: 11))
                     .foregroundStyle(Theme.text3)
             } else {
-                Text("Use letters or numbers — they form the profile’s id.")
+                Text(L10n.text("Use letters or numbers — they form the profile’s id."))
                     .font(.system(size: 11))
                     .foregroundStyle(Theme.text3)
             }
@@ -101,12 +107,12 @@ public struct NewProfileSheet: View {
     @ViewBuilder private var nameField: some View {
         Group {
             if snapshotMode {
-                Text(typed.isEmpty ? "Profile name" : typed)
+                Text(typed.isEmpty ? L10n.text("Profile name") : typed)
                     .font(.system(size: 14))
                     .foregroundStyle(typed.isEmpty ? Theme.text3 : Theme.text)
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else {
-                TextField("Profile name", text: $text)
+                TextField(L10n.text("Profile name"), text: $text)
                     .textFieldStyle(.plain)
                     .font(.system(size: 14))
                     .foregroundStyle(Theme.text)
@@ -132,12 +138,12 @@ public struct NewProfileSheet: View {
     private var buttonRow: some View {
         HStack(spacing: Theme.Space.sm) {
             Spacer(minLength: 0)
-            Button(role: .cancel) { onCancel() } label: { Text("Cancel") }
+            Button(role: .cancel) { onCancel() } label: { Text(L10n.text("Cancel")) }
                 .buttonStyle(PillButtonStyle(.neutral))
                 .keyboardShortcut(.cancelAction)
                 .accessibilityIdentifier("newprofile-cancel")
 
-            Button { if canCreate { onCreate(trimmed) } } label: { Text("Create Profile") }
+            Button { if canCreate { onCreate(trimmed) } } label: { Text(L10n.text("Create Profile")) }
                 .buttonStyle(PillButtonStyle(.prominentCoral))
                 .keyboardShortcut(.defaultAction)
                 .disabled(!canCreate)

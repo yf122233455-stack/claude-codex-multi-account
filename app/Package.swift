@@ -3,10 +3,11 @@ import PackageDescription
 
 let package = Package(
     name: "Profiles",
+    defaultLocalization: "en",
     platforms: [.macOS(.v14)],
     targets: [
         .target(name: "ProfilesCore"),
-        .target(name: "ProfilesUI", dependencies: ["ProfilesCore"]),
+        .target(name: "ProfilesUI", dependencies: ["ProfilesCore"], resources: [.process("Resources")]),
         .target(name: "XCTest"),
         .executableTarget(name: "Profiles", dependencies: ["ProfilesCore", "ProfilesUI"]),
         .executableTarget(name: "ProfilesCoreTests", dependencies: ["ProfilesCore", "XCTest"]),

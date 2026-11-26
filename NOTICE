@@ -17,3 +17,6 @@ you, say hi — acknowledgment costs nothing and means a lot.
 
 "Claude" is a trademark of Anthropic, PBC. This project is unofficial and
 unaffiliated with Anthropic.
+
+This distribution adds a Simplified Chinese interface, an in-app language
+selector, and a Codex desktop account switcher to Claude Profiles v0.8.0.

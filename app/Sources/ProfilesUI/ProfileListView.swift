@@ -9,7 +9,7 @@ public enum ProfileViewMode: String, CaseIterable, Identifiable, Sendable {
     case grid, list
     public var id: String { rawValue }
     public var symbol: String { self == .grid ? "square.grid.2x2" : "list.bullet" }
-    public var label: String { self == .grid ? "Grid" : "List" }
+    public var label: String { self == .grid ? L10n.text("Grid") : L10n.text("List") }
 }
 
 /// The dense List-view alternative to the card grid. A hand-built header + row
@@ -66,15 +66,15 @@ public struct ProfileListView: View {
 
     private var header: some View {
         HStack(spacing: Theme.Space.md) {
-            Text("PROFILE")
+            Text(L10n.text("PROFILE"))
                 .font(.system(size: 10, weight: .semibold)).tracking(0.5)
                 .foregroundStyle(Theme.text3)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            headerCell("Status", width: Col.status)
+            headerCell(L10n.text("Status"), width: Col.status)
             headerCell("CPU", width: Col.cpu, align: .trailing)
-            headerCell("Memory", width: Col.mem, align: .trailing)
-            headerCell("Terms", width: Col.term, align: .trailing)
-            headerCell("Handles", width: Col.handles, align: .trailing)
+            headerCell(L10n.text("Memory"), width: Col.mem, align: .trailing)
+            headerCell(L10n.text("Terms"), width: Col.term, align: .trailing)
+            headerCell(L10n.text("Handles"), width: Col.handles, align: .trailing)
         }
         .padding(.horizontal, Theme.Space.md)
         .padding(.vertical, Theme.Space.sm)
@@ -93,7 +93,7 @@ public struct ProfileListView: View {
             HStack(spacing: Theme.Space.sm) {
                 StatusDot(running: stat.running, size: 7)
                 BadgeDisc(stat: stat, size: 18)
-                Text(stat.name)
+                Text(stat.displayName)
                     .font(.system(size: 13))
                     .foregroundStyle(Theme.text)
                     .lineLimit(1)
@@ -101,7 +101,7 @@ public struct ProfileListView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            Text(stat.running ? "Running" : "Stopped")
+            Text(stat.running ? L10n.text("Running") : L10n.text("Stopped"))
                 .font(.system(size: 12))
                 .foregroundStyle(stat.running ? Theme.mint : Theme.text3)
                 .frame(width: Col.status, alignment: .leading)
@@ -121,16 +121,16 @@ public struct ProfileListView: View {
         .onTapGesture { selection = stat.effSlug }
         .contextMenu {
             if stat.running {
-                Button("Show Window") { onShowWindow(stat.effSlug) }
+                Button(L10n.text("Show Window")) { onShowWindow(stat.effSlug) }
             } else {
-                Button("Open") { onOpen(stat.effSlug) }
+                Button(L10n.text("Open")) { onOpen(stat.effSlug) }
             }
-            Button("Sign in with this account") { onCardAction(.signIn, stat.effSlug) }
+            Button(L10n.text("Sign in with this account")) { onCardAction(.signIn, stat.effSlug) }
             if stat.running {
                 Divider()
-                Button("Restart") { onCardAction(.restart, stat.effSlug) }
-                Button("Quit") { onCardAction(.quit, stat.effSlug) }
-                Button("Force Quit", role: .destructive) { onCardAction(.force, stat.effSlug) }
+                Button(L10n.text("Restart")) { onCardAction(.restart, stat.effSlug) }
+                Button(L10n.text("Quit")) { onCardAction(.quit, stat.effSlug) }
+                Button(L10n.text("Force Quit"), role: .destructive) { onCardAction(.force, stat.effSlug) }
             }
         }
         .pointerCursor()

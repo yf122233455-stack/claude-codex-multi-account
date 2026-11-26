@@ -21,6 +21,7 @@ public struct SettingsSheet: View {
     let routing: Bool?
     let onRoutingChange: (Bool) -> Void
 
+    @Bindable private var languageSettings = LanguageSettings.shared
     @Environment(\.snapshotMode) private var snapshotMode
 
     public init(config: ProfileConfig,
@@ -87,11 +88,13 @@ public struct SettingsSheet: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.lg) {
-            Text("Settings")
+            Text(L10n.text("Settings"))
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(Theme.text)
 
-            Text("Both rules are off by default. They only ever delete regenerable caches or signal a profile — never your data or sign-ins.")
+            languageSection
+
+            Text(L10n.text("Automation rules are off by default. They only clear regenerable caches or control an instance. Your data and sign-ins are kept."))
                 .font(.system(size: 12))
                 .foregroundStyle(Theme.text2)
                 .fixedSize(horizontal: false, vertical: true)
@@ -106,7 +109,7 @@ public struct SettingsSheet: View {
 
             HStack {
                 Spacer(minLength: 0)
-                Button { onClose() } label: { Text("Done") }
+                Button { onClose() } label: { Text(L10n.text("Done")) }
                     .buttonStyle(PillButtonStyle(.prominentCoral))
                     .keyboardShortcut(.defaultAction)
                     .accessibilityIdentifier("settings-done")
@@ -117,18 +120,43 @@ public struct SettingsSheet: View {
         .background(Theme.surface1)
     }
 
+    private var languageSection: some View {
+        HStack {
+            Text(L10n.text("Display Language"))
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(Theme.text)
+            Spacer(minLength: Theme.Space.md)
+            if snapshotMode {
+                Text(languageSettings.language.optionTitle)
+                    .foregroundStyle(Theme.text2)
+            } else {
+                Picker(L10n.text("Display Language"), selection: $languageSettings.language) {
+                    ForEach(DisplayLanguage.allCases, id: \.self) { language in
+                        Text(language.optionTitle).tag(language)
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .fixedSize()
+                .accessibilityIdentifier("settings-display-language")
+            }
+        }
+        .padding(Theme.Space.md)
+        .background(Theme.surface2, in: RoundedRectangle(cornerRadius: Theme.Radius.button))
+    }
+
     // MARK: Sign-in link routing
 
     private func routingSection(_ on: Bool) -> some View {
         VStack(alignment: .leading, spacing: Theme.Space.sm) {
             Toggle(isOn: Binding(get: { on }, set: { onRoutingChange($0) })) {
-                Text("Send sign-in links to the right Claude")
+                Text(L10n.text("Send sign-in links to the right Claude"))
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(Theme.text)
             }
             .toggleStyle(.switch)
             .accessibilityIdentifier("settings-signin-routing")
-            Text("Makes Claude Profiles the handler for claude:// links and forwards each login to the account you chose, so you never have to close the others. Turn it off to hand the links back to Claude. Links are passed straight through and never stored.")
+            Text(L10n.text("Makes Claude Profiles the handler for claude:// links and forwards each login to the account you chose, so you never have to close the others. Turn it off to hand the links back to Claude. Links are passed straight through and never stored."))
                 .font(.system(size: 11))
                 .foregroundStyle(Theme.text2)
                 .fixedSize(horizontal: false, vertical: true)
@@ -178,11 +206,11 @@ public struct SettingsSheet: View {
             set: { onChange(rule.key.rawValue, $0) }
         )) {
             ForEach(rule.options, id: \.value) { opt in
-                Text(opt.label).tag(opt.value)
+                Text(L10n.text(opt.label)).tag(opt.value)
             }
         } label: {
             VStack(alignment: .leading, spacing: 2) {
-                Text(rule.title)
+                Text(L10n.text(rule.title))
                 if let warning = rule.warning {
                     warningNote(warning)
                 }
@@ -197,13 +225,13 @@ public struct SettingsSheet: View {
     private func standInRow(_ rule: Rule) -> some View {
         VStack(alignment: .leading, spacing: Theme.Space.sm) {
             HStack(alignment: .firstTextBaseline) {
-                Text(rule.title)
+                Text(L10n.text(rule.title))
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(Theme.text)
                 Spacer(minLength: Theme.Space.md)
                 // The chosen option as a menu-pill (mirrors a closed Picker's look).
                 HStack(spacing: 5) {
-                    Text(selected(rule).label)
+                    Text(L10n.text(selected(rule).label))
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(Theme.text2)
                     Image(systemName: "chevron.up.chevron.down")
@@ -242,7 +270,7 @@ public struct SettingsSheet: View {
             Image(systemName: "exclamationmark.triangle.fill")
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(Theme.amber)
-            Text(text)
+            Text(L10n.text(text))
                 .font(.system(size: 11))
                 .foregroundStyle(Theme.amber.opacity(0.85))
                 .fixedSize(horizontal: false, vertical: true)

@@ -74,39 +74,39 @@ struct CallbackRouter {
                     return
                 }
             }
-            alert("Couldn't reach that Claude",
-                  "It didn't start in time, so the sign-in link wasn't delivered. Try Sign in again.")
+            alert(L10n.text("Couldn't reach that Claude"),
+                  L10n.text("It didn't start in time, so the sign-in link wasn't delivered. Try Sign in again."))
         case .choose(let slugs):
             guard let slug = ask(slugs),
                   let pid = await store.mainPid(slug) else { return }
             deliver(url, slug: slug, pid: pid)
         case .noInstances:
-            alert("No Claude is running",
-                  "Use Sign in on a profile first, so the link has somewhere to go.")
+            alert(L10n.text("No Claude is running"),
+                  L10n.text("Use Sign in on a profile first, so the link has somewhere to go."))
         }
     }
 
     private func deliver(_ url: URL, slug: String, pid: Int32) {
         if !URLRouter.forward(url, toPID: pid) {
-            alert("Couldn't deliver the sign-in link",
-                  "macOS blocked Claude Profiles from controlling Claude. Allow it in System Settings, Privacy & Security, Automation, then Sign in again.")
+            alert(L10n.text("Couldn't deliver the sign-in link"),
+                  L10n.text("macOS blocked Claude Profiles from controlling Claude. Allow it in System Settings, Privacy & Security, Automation, then Sign in again."))
         }
     }
 
     /// Which running instance should receive an un-targeted link?
     private func ask(_ slugs: [String]) -> String? {
         let a = NSAlert()
-        a.messageText = "Open this link in which Claude?"
-        a.informativeText = "More than one Claude is running."
+        a.messageText = L10n.text("Open this link in which Claude?")
+        a.informativeText = L10n.text("More than one Claude is running.")
         let popup = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 240, height: 26))
         for slug in slugs {
-            let name = store.profiles.first { $0.effSlug == slug }?.name ?? slug
+            let name = store.profiles.first { $0.effSlug == slug }?.displayName ?? slug
             popup.addItem(withTitle: name)
             popup.lastItem?.representedObject = slug
         }
         a.accessoryView = popup
-        a.addButton(withTitle: "Open")
-        a.addButton(withTitle: "Cancel")
+        a.addButton(withTitle: L10n.text("Open"))
+        a.addButton(withTitle: L10n.text("Cancel"))
         NSApp.activate(ignoringOtherApps: true)
         guard a.runModal() == .alertFirstButtonReturn else { return nil }
         return popup.selectedItem?.representedObject as? String
@@ -116,7 +116,7 @@ struct CallbackRouter {
         let a = NSAlert()
         a.messageText = title
         a.informativeText = text
-        a.addButton(withTitle: "OK")
+        a.addButton(withTitle: L10n.text("OK"))
         NSApp.activate(ignoringOtherApps: true)
         a.runModal()
     }

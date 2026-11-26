@@ -19,7 +19,7 @@ public struct EmptyStateView: View {
                 .font(.system(size: 44, weight: .light))
                 .foregroundStyle(Theme.text4)
                 .accessibilityHidden(true)
-            Text("No profiles yet — create one to run a second Claude account.")
+            Text(L10n.text("No profiles yet — create one to run a second Claude account."))
                 .font(.system(size: 13))
                 .foregroundStyle(Theme.text3)
                 .multilineTextAlignment(.center)
@@ -27,7 +27,7 @@ public struct EmptyStateView: View {
             Button {
                 onNewProfile()
             } label: {
-                Label("New Profile", systemImage: "plus")
+                Label(L10n.text("New Profile"), systemImage: "plus")
             }
             .buttonStyle(PillButtonStyle(.prominentCoral))
             .accessibilityIdentifier("empty-new-profile")

@@ -37,7 +37,7 @@ public struct RemoveProfile: View {
             Button {
                 expanded = true
             } label: {
-                Text("Remove Profile…")
+                Text(L10n.text("Remove Profile…"))
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.text3)
             }
@@ -49,7 +49,7 @@ public struct RemoveProfile: View {
 
     private var expandedForm: some View {
         VStack(alignment: .leading, spacing: Theme.Space.sm) {
-            Text("Type the profile's name to remove it")
+            Text(L10n.text("Type the profile's name to remove it"))
                 .font(.system(size: 12))
                 .foregroundStyle(Theme.text2)
 
@@ -59,7 +59,7 @@ public struct RemoveProfile: View {
                 Button {
                     if matches { onRemove() }
                 } label: {
-                    Text("Remove Permanently")
+                    Text(L10n.text("Remove Permanently"))
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(matches ? Color.white.opacity(0.95) : Theme.text4)
                         .padding(.horizontal, Theme.Space.md)
@@ -78,7 +78,7 @@ public struct RemoveProfile: View {
                     expanded = false
                     typed = ""
                 } label: {
-                    Text("Cancel")
+                    Text(L10n.text("Cancel"))
                         .font(.system(size: 12))
                         .foregroundStyle(Theme.text3)
                 }
@@ -87,7 +87,7 @@ public struct RemoveProfile: View {
                 .accessibilityIdentifier("inspector-remove-cancel")
             }
 
-            Text("This permanently deletes the profile and its data — it can't be undone.")
+            Text(L10n.text("This permanently deletes the profile and its data — it can't be undone."))
                 .font(.system(size: 11))
                 .foregroundStyle(Theme.text3)
                 .fixedSize(horizontal: false, vertical: true)

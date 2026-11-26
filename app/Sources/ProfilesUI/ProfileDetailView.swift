@@ -123,7 +123,7 @@ public struct ProfileDetailView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Theme.canvas)
-        .navigationTitle(stat.name)
+        .navigationTitle(stat.displayName)
         .accessibilityIdentifier("profile-detail-\(stat.effSlug)")
     }
 
@@ -133,7 +133,7 @@ public struct ProfileDetailView: View {
         HStack(alignment: .center, spacing: Theme.Space.lg) {
             BadgeDisc(stat: stat, size: 48)
             VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                Text(stat.name)
+                Text(stat.displayName)
                     .font(.title.weight(.semibold))
                     .foregroundStyle(Theme.text)
                     .lineLimit(1)
@@ -155,12 +155,12 @@ public struct ProfileDetailView: View {
 
     private var statusText: String {
         if stat.isDefault {
-            return "System · \(stat.procs) Procs · \(stat.ptys) Terminals"
+            return L10n.format("System · %lld Procs · %lld Terminals", stat.procs, stat.ptys)
         }
         if stat.running {
-            return "Running · \(stat.procs) Procs · \(stat.ptys) Terminals"
+            return L10n.format("Running · %lld Procs · %lld Terminals", stat.procs, stat.ptys)
         }
-        return "Stopped · opened \(stat.opens)× · last \(stat.last)"
+        return L10n.format("Stopped · opened %lld× · last %@", stat.opens, stat.last)
     }
 
     // MARK: Action bar (consolidated quick actions)
@@ -178,19 +178,19 @@ public struct ProfileDetailView: View {
             // dead Show Window. Throttle/Restart/overflow stay running-only: a stopped
             // instance has nothing to throttle, restart, or quit.
             if stat.running {
-                Button { onShowWindow(stat.effSlug) } label: { Text("Show Window") }
+                Button { onShowWindow(stat.effSlug) } label: { Text(L10n.text("Show Window")) }
                     .buttonStyle(PillButtonStyle(.mint))
                     .accessibilityIdentifier("detail-\(stat.effSlug)-showwindow")
                 remoteButton
-                Button { onAction(.throttle) } label: { Text("Throttle CPU") }
+                Button { onAction(.throttle) } label: { Text(L10n.text("Throttle CPU")) }
                     .buttonStyle(PillButtonStyle(.neutral))
                     .accessibilityIdentifier("detail-\(stat.effSlug)-throttle")
-                Button { onAction(.restart) } label: { Text("Restart") }
+                Button { onAction(.restart) } label: { Text(L10n.text("Restart")) }
                     .buttonStyle(PillButtonStyle(.neutral))
                     .accessibilityIdentifier("detail-\(stat.effSlug)-restart")
                 overflowControl
             } else {
-                Button { onOpen(stat.effSlug) } label: { Text("Open") }
+                Button { onOpen(stat.effSlug) } label: { Text(L10n.text("Open")) }
                     .buttonStyle(PillButtonStyle(.mint))
                     .accessibilityIdentifier("detail-\(stat.effSlug)-open")
                 remoteButton
@@ -205,7 +205,7 @@ public struct ProfileDetailView: View {
         Button { onRemote(stat.effSlug) } label: {
             HStack(spacing: 5) {
                 if stat.remote { Circle().fill(Theme.mint).frame(width: 6, height: 6) }
-                Text("Remote")
+                Text(L10n.text("Remote"))
             }
         }
         .buttonStyle(PillButtonStyle(.neutral))
@@ -227,10 +227,10 @@ public struct ProfileDetailView: View {
                 .accessibilityIdentifier("detail-\(stat.effSlug)-overflow")
         } else {
             Menu {
-                Button("Sign in with this account") { onCardAction(.signIn) }
+                Button(L10n.text("Sign in with this account")) { onCardAction(.signIn) }
                 Divider()
-                Button("Quit") { onCardAction(.quit) }
-                Button("Force Quit", role: .destructive) { onCardAction(.force) }
+                Button(L10n.text("Quit")) { onCardAction(.quit) }
+                Button(L10n.text("Force Quit"), role: .destructive) { onCardAction(.force) }
             } label: {
                 overflowGlyph
             }
@@ -257,14 +257,14 @@ public struct ProfileDetailView: View {
                       series: cpu,
                       tint: Theme.cpuLine)
                 .accessibilityIdentifier("detail-\(stat.effSlug)-trend-cpu")
-            HeroTrend(eyebrow: "MEMORY",
+            HeroTrend(eyebrow: L10n.text("MEMORY"),
                       value: formatMemoryMB(stat.mem),
                       sub: memSub,
                       subTint: Theme.text3,
                       series: mem,
                       tint: Theme.memLine)
                 .accessibilityIdentifier("detail-\(stat.effSlug)-trend-mem")
-            HeroTrend(eyebrow: "HANDLE POOL",
+            HeroTrend(eyebrow: L10n.text("HANDLE POOL"),
                       value: "\(stat.ptmx) / \(stat.ptmxMax)",
                       sub: leakVerdict.text,
                       subTint: leakVerdict.tint,
@@ -279,7 +279,7 @@ public struct ProfileDetailView: View {
     private var cpuSub: String {
         let peak = cpu.max() ?? stat.cpu
         let secs = max(cpu.count, 1) * 2
-        return "peak \(formatCPU(peak)) · last \(secs)s"
+        return L10n.format("peak %@ · last %llds", formatCPU(peak), secs)
     }
 
     /// A short delta over the window when the series has ≥2 points; otherwise the
@@ -289,9 +289,9 @@ public struct ProfileDetailView: View {
             return formatMemoryMB(stat.mem)
         }
         let delta = last - first
-        if abs(delta) < 1 { return "flat over \(mem.count * 2)s" }
+        if abs(delta) < 1 { return L10n.format("flat over %llds", mem.count * 2) }
         let sign = delta > 0 ? "+" : "−"
-        return "\(sign)\(formatMemoryMB(abs(delta))) over \(mem.count * 2)s"
+        return L10n.format("%@%@ over %llds", sign, formatMemoryMB(abs(delta)), mem.count * 2)
     }
 
     /// The leak verdict sub-line under the handle chart, derived from `AlertState`.
@@ -301,11 +301,11 @@ public struct ProfileDetailView: View {
     private var leakVerdict: (text: String, tint: Color) {
         switch state {
         case .calm:
-            return ("✓ no active leak", Theme.text3)
+            return (L10n.text("✓ no active leak"), Theme.text3)
         case .leaking:
             return stat.isDefault
-                ? ("▲ leaking", Theme.amber)
-                : ("▲ leaking — restart frees them", Theme.amber)
+                ? (L10n.text("▲ leaking"), Theme.amber)
+                : (L10n.text("▲ leaking — restart frees them"), Theme.amber)
         }
     }
 
@@ -316,15 +316,15 @@ public struct ProfileDetailView: View {
     /// Remote session state (mint live-dot). Disk shows "—" for the default sentinel.
     private var statStrip: some View {
         HStack(spacing: 0) {
-            statCell(eyebrow: "PROCS", value: "\(stat.procs)")
+            statCell(eyebrow: L10n.text("PROCS"), value: "\(stat.procs)")
             statDivider
-            statCell(eyebrow: "TERMINALS", value: "\(stat.ptys)")
+            statCell(eyebrow: L10n.text("TERMINALS"), value: "\(stat.ptys)")
             statDivider
-            statCell(eyebrow: "DISK", value: formatDiskMB(stat.disk))
+            statCell(eyebrow: L10n.text("DISK"), value: formatDiskMB(stat.disk))
             statDivider
-            statCell(eyebrow: "OPENED", value: "\(stat.opens)×")
+            statCell(eyebrow: L10n.text("OPENED"), value: "\(stat.opens)×")
             statDivider
-            statCell(eyebrow: "LAST LAUNCH", value: stat.last.isEmpty ? "—" : stat.last)
+            statCell(eyebrow: L10n.text("LAST LAUNCH"), value: stat.last.isEmpty ? "—" : stat.last)
             statDivider
             remoteCell
         }
@@ -365,18 +365,18 @@ public struct ProfileDetailView: View {
 
     private var remoteCell: some View {
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
-            Text("REMOTE")
+            Text(L10n.text("REMOTE"))
                 .font(.system(size: 10, weight: .semibold))
                 .tracking(0.6)
                 .foregroundStyle(Theme.text3)
             HStack(spacing: 5) {
                 if stat.remote {
                     Circle().fill(Theme.mint).frame(width: 6, height: 6)
-                    Text("live")
+                    Text(L10n.text("live"))
                         .font(.system(size: 15, weight: .medium))
                         .foregroundStyle(Theme.mint)
                 } else {
-                    Text("idle")
+                    Text(L10n.text("idle"))
                         .font(.system(size: 15, weight: .medium))
                         .foregroundStyle(Theme.text3)
                 }

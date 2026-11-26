@@ -38,19 +38,19 @@ public struct LeakBlock: View {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(accent)
-                Text("Leaked handles")
+                Text(L10n.text("Leaked handles"))
                     .font(.system(size: 11, weight: .semibold))
                     .tracking(0.4)
                     .foregroundStyle(accent)
             }
 
-            Text("\(stat.ptmx) leaked terminal handles macOS can't reclaim (a Claude Desktop bug). Restart frees them.")
+            Text(L10n.format("%lld leaked terminal handles macOS can't reclaim (a Claude Desktop bug). Restart frees them.", stat.ptmx))
                 .font(.system(size: 12))
                 .foregroundStyle(Theme.text2)
                 .fixedSize(horizontal: false, vertical: true)
 
             if isArmed {
-                Text("This quits and reopens Claude — windows and terminals close; login and chats are kept.")
+                Text(L10n.text("This quits and reopens Claude — windows and terminals close; login and chats are kept."))
                     .font(.system(size: 11))
                     .foregroundStyle(Theme.text3)
                     .fixedSize(horizontal: false, vertical: true)
@@ -84,7 +84,7 @@ public struct LeakBlock: View {
                 }
             }
         } label: {
-            Text(isArmed ? "Confirm Restart" : "Restart to Free Handles")
+            Text(isArmed ? L10n.text("Confirm Restart") : L10n.text("Restart to Free Handles"))
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(isArmed ? Color.black.opacity(0.85) : accent)
                 .padding(.horizontal, Theme.Space.md)

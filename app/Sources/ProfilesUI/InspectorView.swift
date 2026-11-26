@@ -64,7 +64,7 @@ public struct InspectorView: View {
         HStack(spacing: Theme.Space.md) {
             BadgeDisc(stat: stat, size: 34)
             VStack(alignment: .leading, spacing: 2) {
-                Text(stat.name)
+                Text(stat.displayName)
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(Theme.text)
                     .lineLimit(1)
@@ -86,12 +86,12 @@ public struct InspectorView: View {
 
     private var statusText: String {
         if stat.isDefault {
-            return "System · \(stat.procs) Procs · \(stat.ptys) Terminals"
+            return L10n.format("System · %lld Procs · %lld Terminals", stat.procs, stat.ptys)
         }
         if stat.running {
-            return "Running · \(stat.procs) Procs · \(stat.ptys) Terminals"
+            return L10n.format("Running · %lld Procs · %lld Terminals", stat.procs, stat.ptys)
         }
-        return "Stopped · opened \(stat.opens)×"
+        return L10n.format("Stopped · opened %lld×", stat.opens)
     }
 
     // MARK: Body routing
