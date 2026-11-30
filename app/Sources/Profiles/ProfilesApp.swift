@@ -17,6 +17,8 @@ struct ProfilesApp: App {
     @State private var navPath: [String] = []
     /// Detail layout: card grid (default) or the dense list. Toolbar-driven.
     @State private var viewMode: ProfileViewMode = .grid
+    /// Sidebar page.
+    @State private var page: DashboardPage = .overview
     /// Which modal (if any) is presented. The scene owns this — the sheet views are
     /// pure and never call the engine themselves (CLAUDE.md non-negotiables).
     @State private var activeSheet: DashboardSheet?
@@ -35,25 +37,32 @@ struct ProfilesApp: App {
     /// Settings › Appearance: follow the system (default), or force light / dark.
     @AppStorage(AppearanceChoice.defaultsKey) private var appearanceRaw = AppearanceChoice.system.rawValue
     private var appearance: AppearanceChoice { AppearanceChoice(rawValue: appearanceRaw) ?? .system }
+    /// Settings › Theme (warm / cool palette).
+    @AppStorage(Theme.Palette.defaultsKey) private var paletteRaw = Theme.Palette.ember.rawValue
+    private var palette: Theme.Palette {
+        let p = Theme.Palette(rawValue: paletteRaw) ?? .ember
+        Theme.palette = p   // tokens read this on access
+        return p
+    }
 
     var body: some Scene {
         WindowGroup("Claude Profiles + Codex") {
             // Tile-first: no sidebar. The overview is the card grid or the list;
             // a card's "Details ›" (or a list row) pushes the detail page.
-            DashboardView(store: store, codexAccounts: codexAccounts,
+            DashboardView(store: store, page: $page,
+                          onCleanup: { activeSheet = .cleanup },
+                          onSettings: { presentSettings() },
+                          codexAccounts: codexAccounts,
                           selection: $selection, navPath: $navPath,
                           viewMode: $viewMode,
                           onRemote: { slug in presentRemote(slug) },
                           onNewProfile: { activeSheet = .newProfile },
                           onNewCodexAccount: { activeSheet = .newCodexAccount },
                           onCardAction: { action, slug in handleCardAction(action, slug) })
-                .navigationTitle(L10n.text("Profiles"))
+                .navigationTitle("")
                 .toolbar {
-                    ToolbarItem(placement: .navigation) {
-                        Icon(.logo, size: 18)
-                            .foregroundStyle(Theme.accent)
-                    }
                     ToolbarItem(placement: .principal) {
+                        if page != .overview {
                         Picker(L10n.text("View"), selection: $viewMode) {
                             ForEach(ProfileViewMode.allCases) { mode in
                                 Image(nsImage: mode.icon.templateImage(size: 15))
@@ -64,6 +73,7 @@ struct ProfilesApp: App {
                         .pickerStyle(.segmented)
                         .help(L10n.text("View"))
                         .accessibilityIdentifier("toolbar-viewmode")
+                        }
                     }
                     ToolbarItemGroup(placement: .primaryAction) {
                         Menu {
@@ -78,20 +88,6 @@ struct ProfilesApp: App {
                         .accessibilityIdentifier("toolbar-stack")
                         .pointerCursor()
 
-                        Button { activeSheet = .cleanup } label: {
-                            toolbarLabel(L10n.text("Cleanup"), .broom)
-                        }
-                        .help(L10n.text("Cleanup"))
-                        .accessibilityIdentifier("toolbar-cleanup")
-                        .pointerCursor()
-
-                        Button { presentSettings() } label: {
-                            toolbarLabel(L10n.text("Settings"), .settings)
-                        }
-                        .help(L10n.text("Settings"))
-                        .keyboardShortcut(",", modifiers: .command)
-                        .accessibilityIdentifier("toolbar-settings")
-                        .pointerCursor()
 
                     }
                 }
@@ -99,6 +95,10 @@ struct ProfilesApp: App {
                    minHeight: 520, idealHeight: 780, maxHeight: .infinity)
             .background(Theme.canvas)
             .preferredColorScheme(appearance.colorScheme)
+            // Let the ambient glow run under a transparent title bar.
+            .toolbarBackground(.hidden, for: .windowToolbar)
+            // Re-create the tree when the palette changes so every token re-resolves.
+            .id(palette)
             .onAppear {
                 routingEnabled = URLRouter.isEnabled()
                 store.start()
@@ -132,6 +132,10 @@ struct ProfilesApp: App {
         .windowResizability(.contentMinSize)
         .commands {
             // "New" lives in each section header now; the menu keeps the shortcuts.
+            CommandGroup(replacing: .appSettings) {
+                Button(L10n.text("Settings…")) { presentSettings() }
+                    .keyboardShortcut(",", modifiers: .command)
+            }
             CommandGroup(replacing: .newItem) {
                 Button(L10n.text("New Profile")) { activeSheet = .newProfile }
                     .keyboardShortcut("n", modifiers: .command)

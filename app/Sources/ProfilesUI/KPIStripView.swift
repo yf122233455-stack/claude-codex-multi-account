@@ -63,10 +63,8 @@ public struct KPIStripView: View {
 
     private func item(icon: RIcon, tint: Color, label: String, value: String, detail: String?) -> some View {
         HStack(spacing: 10) {
-            Icon(icon, size: 14)
+            Icon(icon, size: 26)
                 .foregroundStyle(tint)
-                .frame(width: 28, height: 28)
-                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(tint.opacity(0.13)))
             VStack(alignment: .leading, spacing: 0) {
                 Text(label)
                     .font(.system(size: 11, weight: .medium))

@@ -83,7 +83,7 @@ public struct LeakBlock: View {
             }
         } label: {
             HStack(spacing: 5) {
-                Icon(.restart, size: 13)
+                Icon(.restart, size: 14, style: .outline)
                 Text(isArmed ? L10n.text("Confirm Restart") : L10n.text("Restart to Free Handles"))
             }
             .font(.system(size: 12, weight: .medium))

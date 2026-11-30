@@ -148,20 +148,41 @@ enum SnapshotCases {
         cases.append(SnapshotCase("sheet-new-codex", size: CGSize(width: 440, height: 300)) {
             NewCodexAccountSheet(snapshotText: "Client", onCreate: { _ in nil }, onCancel: {})
         })
+        // The full window shell: quiet sidebar + a page, light and dark.
+        func shell(_ page: DashboardPage) -> some View {
+            HStack(spacing: 0) {
+                SidebarView(page: .constant(page), claudeRunning: 3, codexRunning: 1, claudeAlert: true)
+                    .frame(width: 216)
+                Rectangle().fill(Theme.hairline).frame(width: 1)
+                DashboardContent(profiles: Fixtures.all, cards: cards, scrolls: false,
+                                 codex: codexModel, page: page, totalMemoryMB: 16384)
+            }
+        }
+        cases.append(SnapshotCase("shell-overview", size: CGSize(width: 1200, height: 860), tolerance: 0.01) { shell(.overview) })
+        cases.append(SnapshotCase("shell-overview-dark", size: CGSize(width: 1200, height: 860), tolerance: 0.01, scheme: .dark) { shell(.overview) })
+        cases.append(SnapshotCase("shell-claude-dark", size: CGSize(width: 1200, height: 860), tolerance: 0.01, scheme: .dark) { shell(.claude) })
+        cases.append(SnapshotCase("shell-codex", size: CGSize(width: 1200, height: 860), tolerance: 0.01) { shell(.codex) })
+        // The cool palette.
+        cases.append(SnapshotCase("shell-overview-cool-dark", size: CGSize(width: 1200, height: 860), tolerance: 0.01,
+                                  scheme: .dark, palette: .aurora) { shell(.overview) })
+        cases.append(SnapshotCase("shell-overview-cool", size: CGSize(width: 1200, height: 860), tolerance: 0.01,
+                                  palette: .aurora) { shell(.overview) })
+        cases.append(SnapshotCase("shell-claude-cool-dark", size: CGSize(width: 1200, height: 860), tolerance: 0.01,
+                                  scheme: .dark, palette: .aurora) { shell(.claude) })
         cases.append(SnapshotCase("window-full-codex", size: CGSize(width: 1180, height: 940), tolerance: 0.01) {
             DashboardContent(profiles: Fixtures.all, cards: cards, selection: nil, scrolls: false,
-                             codex: codexModel)
+                             codex: codexModel, page: .codex)
                 .frame(width: 1180, height: 940)
         })
         cases.append(SnapshotCase("window-full-codex-dark", size: CGSize(width: 1180, height: 940), tolerance: 0.01, scheme: .dark) {
             DashboardContent(profiles: Fixtures.all, cards: cards, selection: nil, scrolls: false,
-                             codex: codexModel)
+                             codex: codexModel, page: .codex)
                 .frame(width: 1180, height: 940)
         })
         // Responsive: a narrow window — KPI tiles wrap, cards go single-column.
         cases.append(SnapshotCase("window-narrow", size: CGSize(width: 640, height: 1900), tolerance: 0.01) {
             DashboardContent(profiles: Fixtures.all, cards: cards, selection: nil, scrolls: false,
-                             codex: codexModel)
+                             codex: codexModel, page: .overview, totalMemoryMB: 16384)
                 .frame(width: 640, height: 1900)
         })
         cases.append(SnapshotCase("list-view-codex", size: CGSize(width: 760, height: 420), tolerance: 0.01) {

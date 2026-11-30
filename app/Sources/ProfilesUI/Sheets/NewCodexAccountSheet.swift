@@ -30,17 +30,9 @@ public struct NewCodexAccountSheet: View {
         VStack(alignment: .leading, spacing: Theme.Space.lg) {
             SheetHeader(L10n.text("New Codex account"), icon: .terminal,
                         subtitle: L10n.text("Each account signs in to ChatGPT separately the first time you open it. Chats and project folders are shared between accounts."),
-                        tint: Product.codex.tint)
+                        tint: Product.codex.tint, product: .codex)
 
             HStack(spacing: Theme.Space.md) {
-                if canCreate {
-                    BadgeDisc(codex: CodexStat(id: "new-" + trimmed, name: trimmed, running: false), size: 40)
-                } else {
-                    RoundedRectangle(cornerRadius: Theme.Radius.disc * 40 / 34, style: .continuous)
-                        .fill(Theme.surface3)
-                        .frame(width: 40, height: 40)
-                        .overlay { Text("?").font(.system(size: 19, weight: .semibold, design: .rounded)).foregroundStyle(Theme.text3) }
-                }
                 Group {
                     if snapshotMode {
                         Text(trimmed.isEmpty ? L10n.text("Account name") : trimmed)
@@ -88,6 +80,6 @@ public struct NewCodexAccountSheet: View {
         }
         .padding(Theme.Space.xl)
         .frame(width: 440)
-        .background(Theme.canvas)
+        .background(AmbientBackground())
     }
 }

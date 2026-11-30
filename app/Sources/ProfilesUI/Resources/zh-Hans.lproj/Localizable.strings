@@ -281,3 +281,18 @@
 "Handle leak: %@" = "句柄泄漏：%@";
 "Stopped · default instance is protected" = "已停止 · 默认实例受保护";
 "last %@" = "上次 %@";
+"Remote · live" = "远程 · 已连接";
+
+// Sidebar layout
+"%lld leaking" = "%lld 个泄漏";
+"Menu" = "菜单";
+"Recently used" = "最近使用";
+"Running now" = "正在运行";
+"Settings…" = "设置…";
+"of %@" = "共 %@";
+"of %lld" = "上限 %lld";
+
+// Palettes
+"Theme" = "主题色";
+"Warm" = "暖色";
+"Cool" = "冷色";

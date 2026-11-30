@@ -87,6 +87,7 @@ public struct SettingsSheet: View {
     private var rules: [Rule] { [Self.cleanRule, Self.closeRule, Self.restartRule] }
 
     @AppStorage(AppearanceChoice.defaultsKey) private var appearanceRaw = AppearanceChoice.system.rawValue
+    @AppStorage(Theme.Palette.defaultsKey) private var paletteRaw = Theme.Palette.ember.rawValue
 
     public var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.lg) {
@@ -96,6 +97,8 @@ public struct SettingsSheet: View {
                 row(L10n.text("Display Language")) { languageControl }
                 FormDivider()
                 row(L10n.text("Appearance")) { appearanceControl }
+                FormDivider()
+                row(L10n.text("Theme")) { paletteControl }
             }
 
             FormGroup(L10n.text("Automation"),
@@ -120,7 +123,7 @@ public struct SettingsSheet: View {
         }
         .padding(Theme.Space.xl)
         .frame(width: 480)
-        .background(Theme.canvas)
+        .background(AmbientBackground())
     }
 
     private func row<C: View>(_ title: String, @ViewBuilder control: () -> C) -> some View {
@@ -165,6 +168,23 @@ public struct SettingsSheet: View {
             .pickerStyle(.menu)
             .fixedSize()
             .accessibilityIdentifier("settings-appearance")
+        }
+    }
+
+    @ViewBuilder private var paletteControl: some View {
+        let current = Theme.Palette(rawValue: paletteRaw) ?? .ember
+        if snapshotMode {
+            PopupStandIn(current.title)
+        } else {
+            Picker(L10n.text("Theme"), selection: $paletteRaw) {
+                ForEach(Theme.Palette.allCases) { p in
+                    Text(p.title).tag(p.rawValue)
+                }
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .fixedSize()
+            .accessibilityIdentifier("settings-theme")
         }
     }
 

@@ -8,16 +8,40 @@ import AppKit
 /// lifted fills + hairlines in dark mode. Status colors are the system ones.
 public enum Theme {
     // MARK: Surfaces (window → card → inset well → control)
-    public static let canvas   = Color(light: 0xF5F5F7, dark: 0x1E1E20)
-    public static let surface1 = Color(light: 0xFFFFFF, dark: 0x2A2A2D)
-    public static let surface2 = Color(light: 0xF4F4F6, dark: 0x323236)
-    public static let surface3 = Color(light: 0xE9E9EC, dark: 0x3C3C41)
+    /// The color palette (Settings › Theme). Every palette-dependent token below
+    /// reads this on access, so switching re-themes the next render.
+    public enum Palette: String, CaseIterable, Identifiable, Sendable {
+        /// Warm: charcoal-brown base, clay + amber light, Codex in indigo.
+        case ember
+        /// Cool: deep navy base, violet + cyan light.
+        case aurora
+        public static let defaultsKey = "ClaudeProfilesPalette"
+        public var id: String { rawValue }
+        public var title: String { self == .ember ? L10n.text("Warm") : L10n.text("Cool") }
+    }
+    nonisolated(unsafe) public static var palette: Palette = .ember
+
+    private static func pick(_ ember: (UInt32, UInt32), _ aurora: (UInt32, UInt32)) -> Color {
+        let v = palette == .ember ? ember : aurora
+        return Color(light: v.0, dark: v.1)
+    }
+
+    // MARK: Surfaces — tinted neutrals (never flat gray)
+    public static var canvas:   Color { pick((0xF7F3EF, 0x13110F), (0xF2F3FA, 0x0B0D18)) }
+    public static var sidebar:  Color { pick((0xEFE8E1, 0x1A1714), (0xE8EAF6, 0x111426)) }
+    public static var surface1: Color { pick((0xFFFFFF, 0x221E1A), (0xFFFFFF, 0x171B2F)) }
+    public static var surface2: Color { pick((0xF7F2ED, 0x2B2621), (0xF1F3FB, 0x1F243B)) }
+    public static var surface3: Color { pick((0xEDE5DD, 0x37312B), (0xE3E7F5, 0x2A3150)) }
+
+    // MARK: Light — the ambient glows behind the content
+    public static var glowA: Color { pick((0xF0A27A, 0xD97757), (0x9C8CFF, 0x7C6CF5)) }
+    public static var glowB: Color { pick((0xF4C46B, 0xC98A2E), (0x6FD3F5, 0x2BB3E0)) }
 
     // MARK: Hairlines
-    public static let hairline    = Color(light: .black, lightAlpha: 0.08, dark: .white, darkAlpha: 0.07)
-    public static let hairlineLit = Color(light: .black, lightAlpha: 0.13, dark: .white, darkAlpha: 0.13)
-    /// Card shadow — present in light mode only (dark mode lifts by fill instead).
-    public static let shadow      = Color(light: .black, lightAlpha: 0.07, dark: .black, darkAlpha: 0.0)
+    public static let hairline    = Color(light: .black, lightAlpha: 0.07, dark: .white, darkAlpha: 0.08)
+    public static let hairlineLit = Color(light: .black, lightAlpha: 0.12, dark: .white, darkAlpha: 0.14)
+    /// Card shadow — a whisper in light mode, none in dark (hairlines carry depth).
+    public static let shadow      = Color(light: .black, lightAlpha: 0.04, dark: .black, darkAlpha: 0.0)
 
     // MARK: Text ramp (system label colors)
     public static let text  = Color(nsColor: .labelColor)
@@ -28,15 +52,20 @@ public enum Theme {
     // MARK: Semantic
     /// Live / running. (Name kept from the original palette; it's system green now.)
     public static let mint  = Color(nsColor: .systemGreen)
-    /// Brand accent — Claude's clay. Primary buttons, selection ring, critical.
-    public static let coral = Color(light: 0xC96442, dark: 0xD97757)
-    public static let accent = coral
+    /// Accent — primary actions, active item, selection. Clay (warm) / violet (cool).
+    public static var coral: Color { pick((0xC96442, 0xE0865F), (0x6A5AE8, 0x9A8CFF)) }
+    public static var accent: Color { coral }
+    /// Secondary hue — Codex's identity color, the second chart series.
+    public static var secondary: Color { pick((0x5B63D6, 0x8C92F5), (0x1A9FD0, 0x5BD0F2)) }
     /// Warning (leaks).
     public static let amber = Color(nsColor: .systemOrange)
 
-    // MARK: Metric identity (separate from severity)
-    public static let cpuLine = Color(light: 0xD9703F, dark: 0xE8875A)
-    public static let memLine = Color(light: 0x2F8FD8, dark: 0x5AA9E6)
+    /// Alerts (leaks, notices) — a small red mark, never a block of color.
+    public static let alert = Color(nsColor: .systemRed)
+
+    // MARK: Metric lines — CPU in the accent, memory in the secondary hue.
+    public static var cpuLine: Color { accent }
+    public static var memLine: Color { secondary }
     public static let leakHot = Color(nsColor: .systemOrange)
 
     // MARK: Spacing scale (4 · 8 · 12 · 16 · 20 · 24 · 32)
@@ -151,4 +180,21 @@ public enum AppearanceChoice: String, CaseIterable, Identifiable, Sendable {
         case .dark: return L10n.text("Dark")
         }
     }
+}
+
+// MARK: - Quiet type
+
+public extension Text {
+    /// Small-caps section label ("MENU", "MEMORY", "RUNNING NOW").
+    func eyebrow() -> some View {
+        self.font(.system(size: 10.5, weight: .medium))
+            .tracking(0.9)
+            .textCase(.uppercase)
+            .foregroundStyle(Theme.text3)
+    }
+}
+
+public extension Font {
+    /// Large light figures (hero numbers).
+    static func figure(_ size: CGFloat) -> Font { .system(size: size, weight: .light) }
 }

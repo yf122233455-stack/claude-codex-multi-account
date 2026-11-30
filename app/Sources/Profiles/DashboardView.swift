@@ -18,6 +18,10 @@ import ProfilesUI
 @MainActor
 struct DashboardView: View {
     let store: StatsStore
+    /// The sidebar page (Overview / Claude / Codex).
+    @Binding var page: DashboardPage
+    var onCleanup: () -> Void = {}
+    var onSettings: () -> Void = {}
     /// The Codex (ChatGPT desktop) account switcher, shown as its own section.
     let codexAccounts: CodexAccounts
     @Binding var selection: String?
@@ -55,12 +59,28 @@ struct DashboardView: View {
     // trends read clearly (also lengthens the card sparklines, intentionally).
     private static let historyLen = 60
 
+    /// A Claude profile (not the protected default) is actively leaking handles.
+    private var claudeAlert: Bool {
+        store.profiles.contains { !$0.isDefault && states[$0.effSlug] == .leaking }
+    }
+
     var body: some View {
-        NavigationStack(path: $navPath) {
-            VStack(spacing: 0) {
-                signInBanner
-                detailContent
-            }
+        NavigationSplitView {
+            SidebarView(page: $page,
+                        claudeRunning: store.profiles.filter(\.running).count,
+                        codexRunning: codexAccounts.stats.filter(\.running).count,
+                        claudeAlert: claudeAlert,
+                        onCleanup: onCleanup, onSettings: onSettings)
+                .frame(minWidth: 200)
+                .navigationSplitViewColumnWidth(min: 200, ideal: 216, max: 260)
+                .toolbar(removing: .sidebarToggle)
+        } detail: {
+            NavigationStack(path: $navPath) {
+                VStack(spacing: 0) {
+                    signInBanner
+                    detailContent
+                }
+                .background(AmbientBackground())
                 .navigationDestination(for: String.self) { slug in
                     if slug.hasPrefix(Self.codexPrefix) {
                         codexDetail(for: String(slug.dropFirst(Self.codexPrefix.count)))
@@ -68,6 +88,13 @@ struct DashboardView: View {
                         profileDetail(for: slug)
                     }
                 }
+            }
+        }
+        .navigationSplitViewStyle(.balanced)
+        // Switching pages returns to that page's overview (pops any detail).
+        .onChange(of: page) { _, _ in
+            if !navPath.isEmpty { navPath = [] }
+            selection = nil
         }
         // Inactive-window dim: a subtle whole-pane fade when the window loses key.
         .opacity(appearsActive ? 1 : 0.85)
@@ -131,7 +158,7 @@ struct DashboardView: View {
         switch dashboardMode(profiles: store.profiles, hasLoadedOnce: store.hasLoadedOnce) {
         case .loading:
             LoadingSkeletonView()
-        case .empty:
+        case .empty where page == .claude:
             ScrollView {
                 VStack(spacing: Theme.Space.xl) {
                     EmptyStateView(onNewProfile: onNewProfile)
@@ -140,14 +167,14 @@ struct DashboardView: View {
                 }
                 .padding(Theme.Space.xl)
             }
-            .background(Theme.canvas)
-        case .content:
+            .background(AmbientBackground())
+        case .content, .empty:
             liveContent
         }
     }
 
     @ViewBuilder private var liveContent: some View {
-        switch viewMode {
+        switch page == .overview ? .grid : viewMode {
         case .grid:
             DashboardContent(profiles: store.profiles, cards: cards, selection: selection,
                              onDetails: { open($0) },
@@ -157,19 +184,21 @@ struct DashboardView: View {
                              onCardAction: onCardAction,
                              onNewProfile: onNewProfile,
                              codex: codexAccounts.sectionModel,
-                             codexActions: codexActions)
+                             codexActions: codexActions,
+                             page: page)
+                .onAppear { codexAccounts.refreshProjects() }
         case .list:
             // A row selection pushes that profile's detail page (matching the grid's
             // Details tap). `selection` → `navPath` is wired in `body`'s onChange.
             VStack(spacing: 0) {
-                ProfileListView(profiles: store.profiles, selection: $selection,
-                                codex: codexAccounts.stats,
+                ProfileListView(profiles: page == .claude ? store.profiles : [], selection: $selection,
+                                codex: page == .codex ? codexAccounts.stats : [],
                                 onCodexOpen: { id in Task { await codexAccounts.open(tileID: id) } },
                                 onShowWindow: showWindow,
                                 onOpen: openInstance,
                                 onCardAction: onCardAction)
             }
-            .background(Theme.canvas)
+            .background(AmbientBackground())
         }
     }
 
@@ -194,7 +223,7 @@ struct DashboardView: View {
             Text(L10n.text("Select a profile"))
                 .foregroundStyle(Theme.text3)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Theme.canvas)
+                .background(AmbientBackground())
         }
     }
 
@@ -245,7 +274,7 @@ struct DashboardView: View {
                 Spacer()
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Theme.canvas)
+            .background(AmbientBackground())
         }
     }
 

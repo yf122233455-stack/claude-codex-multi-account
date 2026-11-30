@@ -10,8 +10,10 @@ import ProfilesUI
 struct SnapshotCase {
     let name: String
     let size: CGSize
-    let view: AnyView
+    /// Built lazily, after `Theme.palette` is set for this case.
+    let make: () -> AnyView
     let tolerance: Double
+    let palette: Theme.Palette
 
     // Default 1% per-pixel tolerance: absorbs cross-runner antialiasing drift —
     // goldens are recorded + visually QA'd on the maintainer's Mac, while CI runs a
@@ -19,21 +21,23 @@ struct SnapshotCase {
     // layout/colour regressions are many %; subtle ones are caught by the
     // maintainer's visual QA, which is the authoritative fidelity gate.
     init<V: View>(_ name: String, size: CGSize, tolerance: Double = 0.01,
-                  scheme: ColorScheme = .light, @ViewBuilder view: () -> V) {
+                  scheme: ColorScheme = .light, palette: Theme.Palette = .ember,
+                  @ViewBuilder view: @escaping () -> V) {
         self.name = name
         self.size = size
         self.tolerance = tolerance
+        self.palette = palette
         // Pin the frame + opaque canvas background here so every case renders on
         // the same surface and at a deterministic size. snapshotMode is injected
         // by the renderer so animated subviews freeze.
-        self.view = AnyView(
+        self.make = { AnyView(
             view()
                 .frame(width: size.width, height: size.height)
-                .background(Theme.canvas)
+                .background(AmbientBackground())
                 // Light by default; `-dark` cases pin the dark appearance (every
                 // Theme token is appearance-adaptive, resolved from this).
                 .environment(\.colorScheme, scheme)
-        )
+        ) }
     }
 }
 
@@ -116,7 +120,8 @@ struct ProfilesSnapshotTestsMain {
         var failed = 0
 
         for c in cases {
-            guard let png = renderPNGData(c.view) else {
+            Theme.palette = c.palette
+            guard let png = renderPNGData(c.make()) else {
                 failed += 1
                 print("Test Case 'Snapshot.\(c.name)' FAILED. ImageRenderer.cgImage was nil")
                 continue

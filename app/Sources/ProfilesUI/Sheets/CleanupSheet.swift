@@ -57,7 +57,7 @@ public struct CleanupSheet: View {
         }
         .padding(Theme.Space.xl)
         .frame(width: 460)
-        .background(Theme.canvas)
+        .background(AmbientBackground())
     }
 
     // MARK: Rows

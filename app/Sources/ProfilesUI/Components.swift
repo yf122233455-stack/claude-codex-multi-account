@@ -36,14 +36,7 @@ public extension View {
     /// The standard grouped surface: card fill, hairline, soft light-mode shadow.
     func groupedSurface(radius: CGFloat = Theme.Radius.card) -> some View {
         self
-            .background(
-                // Shadow on the backing shape only — a `.shadow` on the composite
-                // would also shadow every child (text, inner wells).
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .fill(Theme.surface1)
-                    .shadow(color: Theme.shadow, radius: 3, y: 1)
-            )
-            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(Theme.hairline, lineWidth: 1))
+            .background(GlassPanel(radius: radius))
     }
 }
 
@@ -54,20 +47,27 @@ public struct SheetHeader: View {
     let title: String
     let subtitle: String?
     let tint: Color
+    /// When set, the header shows that product's real app icon instead of the glyph tile.
+    let product: Product?
 
-    public init(_ title: String, icon: RIcon, subtitle: String? = nil, tint: Color = Theme.accent) {
+    public init(_ title: String, icon: RIcon, subtitle: String? = nil, tint: Color = Theme.accent,
+                product: Product? = nil) {
         self.title = title
         self.icon = icon
         self.subtitle = subtitle
         self.tint = tint
+        self.product = product
     }
 
     public var body: some View {
         HStack(alignment: .center, spacing: Theme.Space.md) {
-            Icon(icon, size: 20)
-                .foregroundStyle(.white)
-                .frame(width: 36, height: 36)
-                .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(tint.gradient))
+            if let product {
+                ProductIcon(product, size: 36)
+            } else {
+                Icon(icon, size: 34)
+                    .foregroundStyle(tint)
+                    .frame(width: 36, height: 36)
+            }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                     .font(.system(size: 15, weight: .semibold))
@@ -157,13 +157,16 @@ public extension View {
     /// The instance-card chrome: padding, card surface + soft shadow, and a stroke
     /// that is the accent when selected, a severity color when given, else hairline.
     func cardChrome(selected: Bool = false, severity: Color? = nil, fillsHeight: Bool = false) -> some View {
-        let shape = RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
-        let stroke: (Color, CGFloat) = selected ? (Theme.accent, 2) : (severity.map { ($0, 1.5) } ?? (Theme.hairline, 1))
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        let stroke: (Color, CGFloat) = selected ? (Theme.text.opacity(0.35), 1.5)
+            : (severity.map { ($0.opacity(0.55), 1) } ?? (Theme.hairline, 1))
         return self
             .padding(Theme.Space.lg)
             .frame(maxWidth: .infinity, maxHeight: fillsHeight ? .infinity : nil, alignment: .topLeading)
-            .background(shape.fill(Theme.surface1).shadow(color: Theme.shadow, radius: 3, y: 1))
-            .overlay(shape.strokeBorder(stroke.0, lineWidth: stroke.1))
+            .background(GlassPanel(radius: 14))
+            .overlay {
+                if selected || severity != nil { shape.strokeBorder(stroke.0, lineWidth: stroke.1) }
+            }
     }
 }
 
@@ -202,7 +205,7 @@ public struct MetricWell: View {
             .font(.system(size: 11, weight: .medium))
             .foregroundStyle(Theme.text2)
             Text(value)
-                .font(.system(size: 19, weight: .semibold, design: .rounded))
+                .font(.figure(22))
                 .monospacedDigit()
                 .foregroundStyle(Theme.text)
                 .lineLimit(1)
@@ -273,7 +276,7 @@ public struct DetailsLink: View {
         Button(action: action) {
             HStack(spacing: 2) {
                 Text(L10n.text("Details"))
-                Icon(.chevronRight, size: 11, weight: 1.3)
+                Icon(.chevronRight, size: 10, weight: 1.2, style: .outline)
             }
         }
         .buttonStyle(LinkButtonStyle())
@@ -288,11 +291,16 @@ public struct IconTitle: View {
     public init(_ title: String, _ icon: RIcon, chevron: Bool = false) {
         self.title = title; self.icon = icon; self.trailingChevron = chevron
     }
+    /// Control icons use the Outline style in the label's own color — a filled
+    /// glass glyph at button size reads as a solid blob.
     public var body: some View {
         HStack(spacing: 5) {
-            Icon(icon, size: 13)
+            Icon(icon, size: 14, style: .outline)
             Text(title)
-            if trailingChevron { Icon(.chevronDown, size: 9, weight: 1.3).padding(.leading, -1) }
+            if trailingChevron {
+                Icon(.chevronDown, size: 9, weight: 1.2, style: .outline)
+                    .opacity(0.75)
+            }
         }
     }
 }
@@ -303,7 +311,7 @@ public struct IconTitle: View {
 public enum Product: Sendable {
     case claude, codex
     public var title: String { self == .claude ? "Claude" : "Codex" }
-    public var tint: Color { self == .claude ? Theme.accent : Color(nsColor: .systemIndigo) }
+    public var tint: Color { self == .claude ? Theme.accent : Theme.secondary }
     public var icon: RIcon { self == .claude ? .logo : .terminal }
 }
 
@@ -322,10 +330,7 @@ public struct ProductHeader<Trailing: View>: View {
 
     public var body: some View {
         HStack(spacing: Theme.Space.sm) {
-            Icon(product.icon, size: 14)
-                .foregroundStyle(.white)
-                .frame(width: 26, height: 26)
-                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(product.tint.gradient))
+            ProductIcon(product, size: 26)
             Text(product.title)
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(Theme.text)
@@ -443,6 +448,130 @@ public struct AdaptiveRow: Layout {
                 s.place(at: CGPoint(x: bounds.minX, y: y), proposal: ProposedViewSize(width: bounds.width, height: h))
                 y += h + spacing
             }
+        }
+    }
+}
+
+// MARK: - Real product icons (read from the installed apps at runtime)
+
+public extension Product {
+    /// Bundle id of the desktop app whose icon represents the product.
+    var bundleID: String { self == .claude ? "com.anthropic.claudefordesktop" : "com.openai.codex" }
+}
+
+/// Resolves a product's real app icon from the installed app, once per process.
+/// Never bundled or committed — the artwork is Anthropic's / OpenAI's trademark
+/// (same rule as the badged Dock icons: generated locally, never in the repo).
+@MainActor public enum ProductIconCache {
+    private static var cache: [String: NSImage?] = [:]
+
+    public static func image(for product: Product) -> NSImage? {
+        if let hit = cache[product.bundleID] { return hit }
+        let image = NSWorkspace.shared.urlForApplication(withBundleIdentifier: product.bundleID)
+            .map { NSWorkspace.shared.icon(forFile: $0.path) }
+        cache[product.bundleID] = image
+        return image
+    }
+}
+
+/// The product's real app icon (Claude / ChatGPT-Codex) when the app is installed;
+/// otherwise — and always under the snapshot harness, so committed goldens never
+/// contain trademarked artwork — a neutral tinted tile with the product glyph.
+public struct ProductIcon: View {
+    let product: Product
+    let size: CGFloat
+
+    @Environment(\.snapshotMode) private var snapshotMode
+
+    public init(_ product: Product, size: CGFloat = 26) {
+        self.product = product
+        self.size = size
+    }
+
+    public var body: some View {
+        Group {
+            if !snapshotMode, let image = ProductIconCache.image(for: product) {
+                // macOS app icons carry their own squircle + margin; scale up a touch
+                // so the visible tile matches the fallback's size.
+                Image(nsImage: image)
+                    .resizable()
+                    .interpolation(.high)
+                    .frame(width: size * 1.22, height: size * 1.22)
+                    .frame(width: size, height: size)
+            } else {
+                Icon(product.icon, size: size * 0.9)
+                    .foregroundStyle(product.tint)
+                    .frame(width: size, height: size)
+            }
+        }
+        .accessibilityLabel(product.title)
+    }
+}
+
+/// A Codex account's avatar: the stock installation IS the Codex app, so it shows
+/// the real app icon; named logins get their palette-colored initial badge.
+public struct CodexAvatar: View {
+    let stat: CodexStat
+    let size: CGFloat
+    public init(_ stat: CodexStat, size: CGFloat = 34) {
+        self.stat = stat
+        self.size = size
+    }
+    public var body: some View {
+        if stat.isStock {
+            ProductIcon(.codex, size: size)
+        } else {
+            BadgeDisc(codex: stat, size: size)
+        }
+    }
+}
+
+// MARK: - Atmosphere + glass
+
+/// The content backdrop: the palette canvas lit by two soft glows (top-right and
+/// bottom-left), like a spotlight falling across the page.
+public struct AmbientBackground: View {
+    @Environment(\.colorScheme) private var scheme
+    public init() {}
+    public var body: some View {
+        let dark = scheme == .dark
+        ZStack {
+            Theme.canvas
+            RadialGradient(colors: [Theme.glowA.opacity(dark ? 0.30 : 0.22), .clear],
+                           center: UnitPoint(x: 0.92, y: -0.05), startRadius: 0, endRadius: 640)
+            RadialGradient(colors: [Theme.glowB.opacity(dark ? 0.16 : 0.16), .clear],
+                           center: UnitPoint(x: 0.02, y: 1.05), startRadius: 0, endRadius: 560)
+        }
+        .ignoresSafeArea()
+    }
+}
+
+/// A glass panel: translucent card fill, a lit top edge fading to a hairline,
+/// and a soft drop shadow in light mode. Lets the ambient glow show through.
+public struct GlassPanel: View {
+    let radius: CGFloat
+    let tint: Color?
+    @Environment(\.colorScheme) private var scheme
+
+    public init(radius: CGFloat = 14, tint: Color? = nil) {
+        self.radius = radius
+        self.tint = tint
+    }
+
+    public var body: some View {
+        let dark = scheme == .dark
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        ZStack {
+            shape.fill(Theme.surface1.opacity(dark ? 0.66 : 0.80))
+                .shadow(color: .black.opacity(dark ? 0.0 : 0.06), radius: 12, y: 4)
+            if let tint {
+                shape.fill(LinearGradient(colors: [tint.opacity(dark ? 0.22 : 0.16), tint.opacity(0.0)],
+                                          startPoint: .topLeading, endPoint: .bottomTrailing))
+            }
+            shape.strokeBorder(
+                LinearGradient(colors: [Color.white.opacity(dark ? 0.16 : 0.95), Theme.hairline],
+                               startPoint: .top, endPoint: .bottom),
+                lineWidth: 1)
         }
     }
 }

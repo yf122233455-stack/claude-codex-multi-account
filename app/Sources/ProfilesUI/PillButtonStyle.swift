@@ -67,11 +67,11 @@ private struct PillButtonBody: View {
 
     var body: some View {
         configuration.label
-            .font(.system(size: compact ? 11 : 12, weight: .medium))
+            .font(.system(size: compact ? 11.5 : 12.5, weight: .medium))
             .foregroundStyle(labelColor)
             .lineLimit(1)
-            .padding(.horizontal, compact ? 8 : 11)
-            .padding(.vertical, compact ? 3 : 5)
+            .padding(.horizontal, compact ? 10 : 13)
+            .frame(height: compact ? 24 : 28)
             .background(
                 RoundedRectangle(cornerRadius: Theme.Radius.button, style: .continuous)
                     .fill(fill)
@@ -136,5 +136,115 @@ private struct LinkButtonBody: View {
             .contentShape(Rectangle())
             .onHover { hovering = $0 }
             .pointerCursor()
+    }
+}
+
+/// Round icon-only action button: the primary action sits on a soft accent disc,
+/// the rest on a soft gray disc; both deepen on hover / press.
+public struct CircleIconButtonStyle: ButtonStyle {
+    public enum Kind: Sendable { case primary, neutral, destructive }
+    let kind: Kind
+    let diameter: CGFloat
+
+    public init(_ kind: Kind = .neutral, diameter: CGFloat = 30) {
+        self.kind = kind
+        self.diameter = diameter
+    }
+
+    public func makeBody(configuration: Configuration) -> some View {
+        CircleIconBody(configuration: configuration, kind: kind, diameter: diameter)
+    }
+}
+
+private struct CircleIconBody: View {
+    let configuration: ButtonStyle.Configuration
+    let kind: CircleIconButtonStyle.Kind
+    let diameter: CGFloat
+
+    @State private var hovering = false
+    @Environment(\.isEnabled) private var isEnabled
+
+    private var base: Color {
+        switch kind {
+        case .primary: return Theme.accent
+        case .destructive: return Color(nsColor: .systemRed)
+        case .neutral: return Theme.text
+        }
+    }
+
+    private var fillOpacity: Double {
+        let rest: Double
+        switch kind {
+        case .primary: rest = 0.92
+        case .neutral: rest = 0.06
+        case .destructive: rest = 0.13
+        }
+        if kind == .primary { return configuration.isPressed ? 0.7 : (hovering ? 0.82 : rest) }
+        if configuration.isPressed { return rest + 0.12 }
+        return hovering ? rest + 0.06 : rest
+    }
+
+    private var iconColor: Color {
+        switch kind {
+        case .primary: return .white
+        case .neutral: return Theme.text2
+        case .destructive: return base
+        }
+    }
+
+    var body: some View {
+        configuration.label
+            .foregroundStyle(iconColor)
+            .frame(width: diameter, height: diameter)
+            .background(
+                Circle()
+                    .fill(kind == .primary
+                          ? AnyShapeStyle(LinearGradient(colors: [base.opacity(fillOpacity), base.opacity(fillOpacity * 0.82)],
+                                                         startPoint: .top, endPoint: .bottom))
+                          : AnyShapeStyle(base.opacity(fillOpacity)))
+                    .shadow(color: kind == .primary ? base.opacity(0.35) : .clear, radius: 5, y: 2)
+            )
+            .contentShape(Circle())
+            .opacity(isEnabled ? 1 : 0.4)
+            .onHover { hovering = $0 }
+            .animation(.easeOut(duration: 0.12), value: hovering)
+            .pointerCursor()
+    }
+}
+
+/// An action as a round icon button. The title is the hover tooltip and the
+/// accessibility label; `badge` adds a small live dot (e.g. Remote session up).
+public struct ActionCircle: View {
+    let icon: RIcon
+    let title: String
+    let kind: CircleIconButtonStyle.Kind
+    let badge: Bool
+    let action: () -> Void
+
+    public init(_ icon: RIcon, _ title: String, kind: CircleIconButtonStyle.Kind = .neutral,
+                badge: Bool = false, action: @escaping () -> Void) {
+        self.icon = icon
+        self.title = title
+        self.kind = kind
+        self.badge = badge
+        self.action = action
+    }
+
+    public var body: some View {
+        Button(action: action) {
+            Icon(icon, size: 15, weight: 1.05, style: .outline)
+        }
+        .buttonStyle(CircleIconButtonStyle(kind))
+        .overlay(alignment: .topTrailing) {
+            if badge {
+                Circle()
+                    .fill(Theme.mint)
+                    .frame(width: 8, height: 8)
+                    .overlay(Circle().strokeBorder(Theme.surface1, lineWidth: 1.5))
+                    .offset(x: 1, y: -1)
+            }
+        }
+        .help(title)
+        .accessibilityLabel(title)
     }
 }

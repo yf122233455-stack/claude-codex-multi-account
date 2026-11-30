@@ -98,7 +98,6 @@ public struct ProfileListView: View {
         return HStack(spacing: Theme.Space.md) {
             HStack(spacing: Theme.Space.sm) {
                 StatusDot(running: stat.running, size: 7)
-                BadgeDisc(stat: stat, size: 22)
                 Text(stat.displayName)
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(Theme.text)
@@ -109,7 +108,7 @@ public struct ProfileListView: View {
 
             Text(stat.running ? L10n.text("Running") : L10n.text("Stopped"))
                 .font(.system(size: 12))
-                .foregroundStyle(stat.running ? Theme.mint : Theme.text3)
+                .foregroundStyle(stat.running ? Theme.text2 : Theme.text3)
                 .frame(width: Col.status, alignment: .leading)
 
             numCell(stat.running ? formatCPU(stat.cpu) : "—", width: Col.cpu)
@@ -147,10 +146,7 @@ public struct ProfileListView: View {
 
     private func groupLabel(_ product: Product) -> some View {
         HStack(spacing: 6) {
-            Icon(product.icon, size: 11)
-                .foregroundStyle(.white)
-                .frame(width: 18, height: 18)
-                .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(product.tint.gradient))
+            ProductIcon(product, size: 18)
             Text(product.title)
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(Theme.text)
@@ -167,7 +163,6 @@ public struct ProfileListView: View {
         return HStack(spacing: Theme.Space.md) {
             HStack(spacing: Theme.Space.sm) {
                 StatusDot(running: stat.running, size: 7)
-                BadgeDisc(codex: stat, size: 22)
                 Text(stat.name)
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(Theme.text)
@@ -177,7 +172,7 @@ public struct ProfileListView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             Text(stat.running ? L10n.text("Running") : L10n.text("Not running"))
                 .font(.system(size: 12))
-                .foregroundStyle(stat.running ? Theme.mint : Theme.text3)
+                .foregroundStyle(stat.running ? Theme.text2 : Theme.text3)
                 .frame(width: Col.status, alignment: .leading)
             numCell(stat.running ? formatCPU(stat.cpu) : "—", width: Col.cpu)
             numCell(stat.running ? formatMemoryMB(stat.mem) : "—", width: Col.mem)
@@ -197,7 +192,7 @@ public struct ProfileListView: View {
     }
 
     private var rowDivider: some View {
-        Rectangle().fill(Theme.hairline).frame(height: 1).padding(.leading, Theme.Space.lg + 15 + 22)
+        Rectangle().fill(Theme.hairline).frame(height: 1).padding(.leading, Theme.Space.lg + 15)
     }
 
     private var rows: some View {
@@ -241,7 +236,7 @@ public struct ProfileListView: View {
         .groupedSurface()
         .padding(Theme.Space.xl)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(Theme.canvas)
+        .background(AmbientBackground())
         .accessibilityIdentifier("profile-table")
     }
 }

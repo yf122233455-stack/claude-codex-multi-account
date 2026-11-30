@@ -5,25 +5,21 @@ import ProfilesCore
 /// one-line summary, and the same actions its full card would offer. Running
 /// accounts keep the full card with live charts; idle ones don't need 200pt of
 /// empty card, so they collapse into these rows under the card grid.
-struct CompactRowShell<Avatar: View, Trailing: View>: View {
+struct CompactRowShell<Trailing: View>: View {
     let title: String
     let tag: String?
     let subtitle: String
-    let avatar: Avatar
     let trailing: Trailing
 
-    init(title: String, tag: String? = nil, subtitle: String,
-         @ViewBuilder avatar: () -> Avatar, @ViewBuilder trailing: () -> Trailing) {
+    init(title: String, tag: String? = nil, subtitle: String, @ViewBuilder trailing: () -> Trailing) {
         self.title = title
         self.tag = tag
         self.subtitle = subtitle
-        self.avatar = avatar()
         self.trailing = trailing()
     }
 
     var body: some View {
         HStack(spacing: Theme.Space.md) {
-            avatar
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(title)
@@ -67,7 +63,7 @@ public struct CompactList<Item: Identifiable, Row: View>: View {
             ForEach(Array(items.enumerated()), id: \.element.id) { i, item in
                 if i > 0 {
                     Rectangle().fill(Theme.hairline).frame(height: 1)
-                        .padding(.leading, Theme.Space.lg + 30 + Theme.Space.md)
+                        .padding(.leading, Theme.Space.lg)
                 }
                 row(item)
             }
@@ -104,29 +100,19 @@ public struct ClaudeCompactRow: View {
     public var body: some View {
         CompactRowShell(title: stat.displayName, tag: stat.isDefault ? L10n.text("System") : nil,
                         subtitle: subtitle) {
-            BadgeDisc(stat: stat, size: 30)
-        } trailing: {
             HStack(spacing: Theme.Space.sm) {
-                Button { onOpen(stat.effSlug) } label: { IconTitle(L10n.text("Open"), .play) }
-                    .buttonStyle(PillButtonStyle(.mint, compact: true))
+                ActionCircle(.play, L10n.text("Open"), kind: .primary) { onOpen(stat.effSlug) }
                     .accessibilityIdentifier("card-\(idSlug)-open")
                 if stat.isDefault || stat.remote {
-                    Button { onRemote(stat.effSlug) } label: {
-                        HStack(spacing: 4) {
-                            Icon(.remote, size: 12)
-                            Text(L10n.text("Remote"))
-                            if stat.remote { Circle().fill(Theme.mint).frame(width: 5, height: 5) }
-                        }
+                    ActionCircle(.remote, stat.remote ? L10n.text("Remote · live") : L10n.text("Remote"), badge: stat.remote) {
+                        onRemote(stat.effSlug)
                     }
-                    .buttonStyle(PillButtonStyle(.neutral, compact: true))
                     .accessibilityIdentifier("card-\(idSlug)-remote")
                 }
                 // The default instance never gets the drill-down (CLAUDE.md §5 contract
                 // for the stopped default: no Details, no clean tiers).
                 if !stat.isDefault {
-                    Button { onDetails(stat.effSlug) } label: { Icon(.chevronRight, size: 13, weight: 1.3) }
-                        .buttonStyle(IconButtonStyle())
-                        .help(L10n.text("Details"))
+                    ActionCircle(.chevronRight, L10n.text("Details")) { onDetails(stat.effSlug) }
                         .accessibilityIdentifier("card-\(idSlug)-details")
                 }
             }
@@ -161,26 +147,18 @@ public struct CodexCompactRow: View {
 
     public var body: some View {
         CompactRowShell(title: stat.name, tag: stat.isStock ? L10n.text("Default") : nil, subtitle: subtitle) {
-            BadgeDisc(codex: stat, size: 30)
-        } trailing: {
             HStack(spacing: Theme.Space.sm) {
-                Button { actions.open(stat.id) } label: {
-                    otherRunning ? IconTitle(L10n.text("Switch"), .restart) : IconTitle(L10n.text("Open"), .play)
+                ActionCircle(otherRunning ? .restart : .play,
+                             otherRunning ? L10n.text("Switch") : L10n.text("Open"), kind: .primary) {
+                    actions.open(stat.id)
                 }
-                .buttonStyle(PillButtonStyle(.mint, compact: true))
                 .disabled(switching)
-                .help(otherRunning
-                      ? L10n.text("Switching reopens the desktop app. Your local chats and project folders stay available.") : "")
                 .accessibilityIdentifier("codex-open-\(stat.id)")
-                Button { actions.showTerminalMenu(stat.id, projects: projects) } label: {
-                    IconTitle("CLI", .terminal, chevron: true)
+                ActionCircle(.terminal, L10n.text("Open the Codex CLI as this account in Terminal")) {
+                    actions.showTerminalMenu(stat.id, projects: projects)
                 }
-                .buttonStyle(PillButtonStyle(.neutral, compact: true))
-                .help(L10n.text("Open the Codex CLI as this account in Terminal"))
                 .accessibilityIdentifier("codex-cli-\(stat.id)")
-                Button { actions.details(stat.id) } label: { Icon(.chevronRight, size: 13, weight: 1.3) }
-                    .buttonStyle(IconButtonStyle())
-                    .help(L10n.text("Details"))
+                ActionCircle(.chevronRight, L10n.text("Details")) { actions.details(stat.id) }
                     .accessibilityIdentifier("codex-details-\(stat.id)")
             }
         }

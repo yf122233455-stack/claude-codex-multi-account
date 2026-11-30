@@ -55,14 +55,13 @@ public struct InspectorView: View {
         }
         .padding(Theme.Space.lg)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Theme.canvas)
+        .background(AmbientBackground())
     }
 
     // MARK: Header (echoes the card identity)
 
     private var header: some View {
         HStack(spacing: Theme.Space.md) {
-            BadgeDisc(stat: stat, size: 34)
             VStack(alignment: .leading, spacing: 2) {
                 Text(stat.displayName)
                     .font(.title3.weight(.semibold))

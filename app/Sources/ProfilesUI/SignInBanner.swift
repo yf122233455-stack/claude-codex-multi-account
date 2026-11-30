@@ -35,10 +35,8 @@ public struct SignInBanner: View {
 
     public var body: some View {
         HStack(spacing: Theme.Space.md) {
-            Icon(.signIn, size: 17)
+            Icon(.signIn, size: 26)
                 .foregroundStyle(Theme.amber)
-                .frame(width: 30, height: 30)
-                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.amber.opacity(0.15)))
             VStack(alignment: .leading, spacing: 2) {
                 Text(headline)
                     .font(.system(size: 13, weight: .semibold))

@@ -20,7 +20,6 @@ public struct MenuSwitcherRow: View {
 
     public var body: some View {
         HStack(spacing: Theme.Space.sm) {
-            BadgeDisc(stat: stat, size: 16)
             Text(stat.displayName)
                 .font(.system(size: 13))
                 .foregroundStyle(Theme.text)

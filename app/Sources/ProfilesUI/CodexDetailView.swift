@@ -58,7 +58,7 @@ public struct CodexDetailView: View {
             if snapshotMode { content } else { ScrollView { content } }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Theme.canvas)
+        .background(AmbientBackground())
         .navigationTitle(stat.name)
         .accessibilityIdentifier("codex-detail-\(stat.id)")
     }
@@ -74,14 +74,21 @@ public struct CodexDetailView: View {
 
     private var header: some View {
         HStack(alignment: .center, spacing: Theme.Space.lg) {
-            BadgeDisc(codex: stat, size: 52)
             VStack(alignment: .leading, spacing: Theme.Space.xs) {
                 HStack(spacing: Theme.Space.sm) {
                     Text(stat.name)
-                        .font(.system(size: 24, weight: .bold))
+                        .font(.system(size: 26, weight: .light))
                         .foregroundStyle(Theme.text)
                         .lineLimit(1)
-                    TagChip("Codex")
+                    HStack(spacing: 4) {
+                        ProductIcon(.codex, size: 14)
+                        Text("Codex")
+                    }
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(Theme.text2)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 1)
+                    .background(Capsule().fill(Theme.surface3))
                 }
                 HStack(spacing: Theme.Space.xs) {
                     StatusDot(running: stat.running, size: 8)
@@ -99,28 +106,18 @@ public struct CodexDetailView: View {
 
     private var actionBar: some View {
         HStack(spacing: Theme.Space.sm) {
-            Button { actions.open(stat.id) } label: {
-                if stat.running {
-                    IconTitle(L10n.text("Show Window"), .window)
-                } else if otherRunning {
-                    IconTitle(L10n.text("Switch"), .restart)
-                } else {
-                    IconTitle(L10n.text("Open"), .play)
-                }
+            ActionCircle(stat.running ? .window : (otherRunning ? .restart : .play),
+                         stat.running ? L10n.text("Show Window") : (otherRunning ? L10n.text("Switch") : L10n.text("Open")),
+                         kind: .primary) { actions.open(stat.id) }
+                .disabled(switching)
+                .accessibilityIdentifier("codex-detail-open-\(stat.id)")
+            ActionCircle(.terminal, L10n.text("Open the Codex CLI as this account in Terminal")) {
+                actions.showTerminalMenu(stat.id, projects: projects)
             }
-            .buttonStyle(PillButtonStyle(.mint))
-            .disabled(switching)
-            .accessibilityIdentifier("codex-detail-open-\(stat.id)")
-            Button { actions.showTerminalMenu(stat.id, projects: projects) } label: {
-                IconTitle(L10n.text("Codex CLI"), .terminal, chevron: true)
-            }
-            .buttonStyle(PillButtonStyle(.neutral))
             .accessibilityIdentifier("codex-detail-cli-\(stat.id)")
             if stat.running {
-                Button { actions.showProjectMenu(projects) } label: {
-                    IconTitle(L10n.text("Open Project Folder"), .disk, chevron: true)
-                }
-                .buttonStyle(PillButtonStyle(.neutral))
+                ActionCircle(.folder, L10n.text("Open Project Folder")) { actions.showProjectMenu(projects) }
+                    .accessibilityIdentifier("codex-detail-project-\(stat.id)")
             }
             Spacer(minLength: 0)
         }

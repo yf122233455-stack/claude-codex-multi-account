@@ -2,8 +2,9 @@
 
 ## Reicon icons
 
-The interface icons are glyphs from **Reicon** (https://reicon.dev,
-https://github.com/dqev/reicon), vendored as vector path data into
+The interface icons are Reicon **Glass** glyphs (https://reicon.dev/glass —
+Reicon's filled set, shaded natively in the app; https://github.com/dqev/reicon),
+vendored as vector path data into
 `app/Sources/ProfilesUI/Icons/ReiconGlyphs.swift` by `scripts/vendor-reicon.py`.
 They are compiled into the app; nothing is fetched at runtime.
 

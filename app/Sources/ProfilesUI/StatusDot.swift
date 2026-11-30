@@ -20,6 +20,7 @@ public struct StatusDot: View {
                 Circle()
                     .fill(Theme.mint)
                     .background(Circle().fill(Theme.mint.opacity(0.25)).padding(-2))
+                    .shadow(color: Theme.mint.opacity(0.6), radius: 3)
                     .opacity(snapshotMode ? 1.0 : (pulsing ? 0.55 : 1.0))
                     .onAppear {
                         guard !snapshotMode else { return }

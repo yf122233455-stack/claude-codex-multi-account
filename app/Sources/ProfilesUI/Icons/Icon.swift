@@ -16,11 +16,14 @@ struct ParsedGlyph {
     }
     let pieces: [Piece]
 
-    /// Parsed once per process; the glyph table is immutable after this.
-    static let all: [RIcon: ParsedGlyph] = {
+    /// Parsed once per process; the glyph tables are immutable after this.
+    static let all: [RIcon: ParsedGlyph] = parse { $0.glyph }
+    static let outline: [RIcon: ParsedGlyph] = parse { $0.outlineGlyph }
+
+    private static func parse(_ source: (RIcon) -> [RIconElement]) -> [RIcon: ParsedGlyph] {
         var out: [RIcon: ParsedGlyph] = [:]
         for icon in RIcon.allCases {
-            out[icon] = ParsedGlyph(pieces: icon.glyph.map { el in
+            out[icon] = ParsedGlyph(pieces: source(icon).map { el in
                 switch el {
                 case .stroke(let d, let w): return Piece(path: SVGPath.parse(d), strokeWidth: w, evenOdd: false)
                 case .fill(let d, let eo): return Piece(path: SVGPath.parse(d), strokeWidth: nil, evenOdd: eo)
@@ -28,45 +31,111 @@ struct ParsedGlyph {
             })
         }
         return out
+    }
+}
+
+/// The glyph as one unioned path in the 24×24 source box (fills keep their own
+/// fill rule; strokes are outlined), so shading treats the icon as a single shape.
+extension ParsedGlyph {
+    static let unioned: [RIcon: CGPath] = {
+        var out: [RIcon: CGPath] = [:]
+        for (icon, glyph) in all {
+            var acc = CGMutablePath() as CGPath
+            for piece in glyph.pieces {
+                var p = piece.path.cgPath
+                if let w = piece.strokeWidth {
+                    p = p.copy(strokingWithWidth: w, lineCap: .round, lineJoin: .round, miterLimit: 10)
+                }
+                p = p.normalized(using: piece.evenOdd ? .evenOdd : .winding)
+                acc = acc.isEmpty ? p : acc.union(p)
+            }
+            out[icon] = acc
+        }
+        return out
     }()
 }
 
-/// A Reicon glyph, drawn in the current foreground style (so `.foregroundStyle`
-/// tints it like any SF Symbol). Vector, crisp at every size, and renders under
-/// `ImageRenderer` (it's a plain `Canvas`), so snapshot goldens capture it.
+/// The glyph scaled into the view's square (centered).
+struct GlyphShape: Shape {
+    let icon: RIcon
+    func path(in rect: CGRect) -> Path {
+        guard let cg = ParsedGlyph.unioned[icon] else { return Path() }
+        let s = min(rect.width, rect.height) / 24
+        let t = CGAffineTransform(translationX: rect.midX - 12 * s, y: rect.midY - 12 * s).scaledBy(x: s, y: s)
+        return Path(cg).applying(t)
+    }
+}
+
+/// A Reicon **Glass** glyph (reicon.dev/glass): the filled glyph in the current
+/// foreground color, shaded like Reicon's glass renderer — a radial "ink"
+/// gradient (light top → deep bottom) and a soft bevel (light inner edge
+/// bottom-right, dark inner edge top-left). Drawn natively from vector paths, so
+/// it tints with `.foregroundStyle`, stays crisp at any size, and renders under
+/// `ImageRenderer` for the snapshot goldens. No background tile.
 ///
-/// `weight` scales the stroke: 1 = Reicon's 1.5/24 design weight. Small sizes get a
-/// floor so a 12pt glyph doesn't fade to a hairline.
+/// `flat: true` draws the plain silhouette (toolbar / menu-bar template images,
+/// where macOS does its own tinting). `weight` is kept for API compatibility; the
+/// glass glyphs are fills.
 public struct Icon: View {
+    /// `.glass` — content icons (Reicon Glass). `.outline` — controls: buttons,
+    /// toolbar, menus (Reicon Outline, stroked in the label color). `.flat` — the
+    /// glass glyph as a plain silhouette.
+    public enum Style: Sendable { case glass, outline, flat }
+
     let icon: RIcon
     let size: CGFloat
     let weight: CGFloat
+    let style: Style
 
-    public init(_ icon: RIcon, size: CGFloat = 14, weight: CGFloat = 1) {
+    public init(_ icon: RIcon, size: CGFloat = 14, weight: CGFloat = 1, flat: Bool = false, style: Style? = nil) {
         self.icon = icon
         self.size = size
         self.weight = weight
+        // Quiet UI: line icons everywhere by default; `.glass` is opt-in.
+        self.style = style ?? (flat ? .flat : .outline)
     }
 
     public var body: some View {
-        Canvas { ctx, canvasSize in
-            Self.draw(icon, in: &ctx, size: canvasSize, weight: weight)
+        let shape = GlyphShape(icon: icon)
+        let bevel = max(size * 0.035, 0.5)
+        Group {
+            if style == .outline {
+                Canvas { ctx, canvasSize in
+                    Self.drawOutline(icon, in: &ctx, size: canvasSize, weight: weight)
+                }
+            } else if style == .flat {
+                shape.fill(.foreground)
+            } else {
+                ZStack {
+                    shape.fill(
+                        ForegroundStyle()
+                            .shadow(.inner(color: .white.opacity(0.75), radius: bevel, x: bevel, y: bevel))
+                            .shadow(.inner(color: Color(red: 0.13, green: 0.19, blue: 0.42).opacity(0.35),
+                                           radius: bevel, x: -bevel, y: -bevel))
+                    )
+                    shape.fill(RadialGradient(
+                        stops: [.init(color: .white.opacity(0.45), location: 0),
+                                .init(color: .white.opacity(0.0), location: 0.55),
+                                .init(color: .black.opacity(0.18), location: 1)],
+                        center: UnitPoint(x: 0.5, y: 0.33), startRadius: 0, endRadius: size * 0.8))
+                }
+            }
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
     }
 
-    static func draw(_ icon: RIcon, in ctx: inout GraphicsContext, size: CGSize, weight: CGFloat) {
-        guard let glyph = ParsedGlyph.all[icon] else { return }
+    /// Stroke the Outline glyph in the foreground style. Small sizes get a stroke
+    /// floor so a 12pt glyph doesn't fade to a hairline.
+    static func drawOutline(_ icon: RIcon, in ctx: inout GraphicsContext, size: CGSize, weight: CGFloat) {
+        guard let glyph = ParsedGlyph.outline[icon] else { return }
         let s = min(size.width, size.height) / 24
-        let dx = (size.width - 24 * s) / 2, dy = (size.height - 24 * s) / 2
-        let t = CGAffineTransform(translationX: dx, y: dy).scaledBy(x: s, y: s)
+        let t = CGAffineTransform(translationX: (size.width - 24 * s) / 2, y: (size.height - 24 * s) / 2).scaledBy(x: s, y: s)
         for piece in glyph.pieces {
             let p = piece.path.applying(t)
             if let w = piece.strokeWidth {
-                let lw = max(w * s * weight, 1.0)
                 ctx.stroke(p, with: .foreground,
-                           style: StrokeStyle(lineWidth: lw, lineCap: .round, lineJoin: .round))
+                           style: StrokeStyle(lineWidth: max(w * s * weight, 1.1), lineCap: .round, lineJoin: .round))
             } else {
                 ctx.fill(p, with: .foreground, style: FillStyle(eoFill: piece.evenOdd))
             }
@@ -86,7 +155,7 @@ public extension RIcon {
     }
 
     @MainActor private func renderTemplate(size: CGFloat, weight: CGFloat) -> NSImage {
-        let renderer = ImageRenderer(content: Icon(self, size: size, weight: weight).foregroundStyle(.black))
+        let renderer = ImageRenderer(content: Icon(self, size: size, weight: weight, style: .outline).foregroundStyle(.black))
         renderer.scale = 2
         let image = renderer.nsImage ?? NSImage(size: NSSize(width: size, height: size))
         image.size = NSSize(width: size, height: size)

@@ -15,10 +15,8 @@ public struct EmptyStateView: View {
     public var body: some View {
         VStack(spacing: Theme.Space.lg) {
             Spacer()
-            Icon(.logo, size: 34)
+            Icon(.logo, size: 64)
                 .foregroundStyle(Theme.accent)
-                .frame(width: 72, height: 72)
-                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Theme.accent.opacity(0.12)))
                 .accessibilityHidden(true)
             Text(L10n.text("No profiles yet"))
                 .font(.system(size: 17, weight: .semibold))
@@ -38,7 +36,7 @@ public struct EmptyStateView: View {
             Spacer()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Theme.canvas)
+        .background(AmbientBackground())
         .accessibilityIdentifier("empty-state")
     }
 }
@@ -70,7 +68,7 @@ public struct LoadingSkeletonView: View {
         }
         .padding(Theme.Space.xl)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(Theme.canvas)
+        .background(AmbientBackground())
         .onAppear {
             guard !snapshotMode else { return }
             withAnimation(.easeInOut(duration: 1.2).repeatForever(autoreverses: false)) {

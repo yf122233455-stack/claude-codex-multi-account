@@ -37,10 +37,7 @@ public struct RemoveProfile: View {
             Button {
                 expanded = true
             } label: {
-                HStack(spacing: 5) {
-                    Icon(.trash, size: 13)
-                    Text(L10n.text("Remove Profile…"))
-                }
+                IconTitle(L10n.text("Remove Profile…"), .trash)
             }
             .buttonStyle(PillButtonStyle(.destructive))
             .accessibilityIdentifier("inspector-remove-disclose")

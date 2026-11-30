@@ -56,7 +56,7 @@ public struct ProfileCardView: View {
             content
         }
         .cardChrome(selected: selected,
-                    severity: (!stat.isDefault && state == .leaking) ? Theme.amber : nil,
+                    severity: (!stat.isDefault && state == .leaking) ? Theme.alert : nil,
                     fillsHeight: fillsHeight)
     }
 
@@ -64,7 +64,6 @@ public struct ProfileCardView: View {
 
     private var identityRow: some View {
         HStack(alignment: .center, spacing: Theme.Space.md) {
-            BadgeDisc(stat: stat, size: 36)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     Text(stat.displayName)
@@ -76,8 +75,6 @@ public struct ProfileCardView: View {
                 statusLine
             }
             Spacer(minLength: Theme.Space.sm)
-            // Lifecycle overflow — running instances only.
-            if stat.running { overflowButton }
         }
     }
 
@@ -91,10 +88,11 @@ public struct ProfileCardView: View {
                 .action(L10n.text("Force Quit"), destructive: true) { onCardAction(.force) },
             ])
         } label: {
-            Icon(.more, size: 18)
+            Icon(.more, size: 15, weight: 1.05, style: .outline)
         }
-        .buttonStyle(IconButtonStyle())
+        .buttonStyle(CircleIconButtonStyle(.neutral))
         .help(L10n.text("More"))
+        .accessibilityLabel(L10n.text("More"))
         .accessibilityIdentifier("card-\(stat.effSlug)-overflow")
     }
 
@@ -115,7 +113,7 @@ public struct ProfileCardView: View {
         HStack(spacing: 6) {
             StatusDot(running: stat.running, size: 7)
             if stat.running {
-                (Text(L10n.text("Running")).foregroundColor(Theme.mint)
+                (Text(L10n.text("Running")).foregroundColor(Theme.text2)
                  + Text(L10n.format(" · %lld Procs · %lld Terminals", stat.procs, stat.ptys)).foregroundColor(Theme.text2))
                     .font(.system(size: 11.5))
                     .monospacedDigit()
@@ -146,6 +144,7 @@ public struct ProfileCardView: View {
             CardFooter {
                 showWindowButton
                 remoteButton
+                overflowButton
                 Spacer(minLength: 0)
                 detailsButton
             }
@@ -157,33 +156,24 @@ public struct ProfileCardView: View {
     private var idSlug: String { stat.isDefault ? "default" : stat.effSlug }
 
     private var showWindowButton: some View {
-        Button { onShowWindow(stat.effSlug) } label: { IconTitle(L10n.text("Show Window"), .window) }
-            .buttonStyle(PillButtonStyle(.mint))
+        ActionCircle(.window, L10n.text("Show Window"), kind: .primary) { onShowWindow(stat.effSlug) }
             .accessibilityIdentifier("card-\(idSlug)-showwindow")
     }
 
     private var openButton: some View {
-        Button { onOpen(stat.effSlug) } label: { IconTitle(L10n.text("Open"), .play) }
-            .buttonStyle(PillButtonStyle(.mint))
+        ActionCircle(.play, L10n.text("Open"), kind: .primary) { onOpen(stat.effSlug) }
             .accessibilityIdentifier("card-\(idSlug)-open")
     }
 
     private var remoteButton: some View {
-        Button {
+        ActionCircle(.remote, stat.remote ? L10n.text("Remote · live") : L10n.text("Remote"), badge: stat.remote) {
             onRemote(stat.effSlug)
-        } label: {
-            HStack(spacing: 5) {
-                Icon(.remote, size: 13)
-                Text(L10n.text("Remote"))
-                if stat.remote { Circle().fill(Theme.mint).frame(width: 6, height: 6) }
-            }
         }
-        .buttonStyle(PillButtonStyle(.neutral))
         .accessibilityIdentifier("card-\(idSlug)-remote")
     }
 
     private var detailsButton: some View {
-        DetailsLink { onDetails(stat.effSlug) }
+        ActionCircle(.chevronRight, L10n.text("Details")) { onDetails(stat.effSlug) }
             .accessibilityIdentifier("card-\(idSlug)-details")
     }
 
@@ -252,6 +242,7 @@ public struct ProfileCardView: View {
             CardFooter {
                 showWindowButton
                 remoteButton
+                overflowButton
                 Spacer(minLength: 0)
                 detailsButton
             }

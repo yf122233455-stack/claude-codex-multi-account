@@ -51,10 +51,7 @@ public struct RemoteSheet: View {
                 // stop. This is the only "turn Remote OFF" affordance.
                 if info.error == nil {
                     Button { onStop() } label: {
-                        HStack(spacing: 5) {
-                            Icon(.power, size: 13)
-                            Text(L10n.text("Stop session"))
-                        }
+                        IconTitle(L10n.text("Stop session"), .power)
                     }
                         .buttonStyle(PillButtonStyle(.destructive))
                         .accessibilityIdentifier("remote-stop")
@@ -68,7 +65,7 @@ public struct RemoteSheet: View {
         }
         .padding(Theme.Space.xl)
         .frame(width: 500)
-        .background(Theme.canvas)
+        .background(AmbientBackground())
     }
 
     // MARK: Header (title + live dot)
@@ -134,10 +131,7 @@ public struct RemoteSheet: View {
                     .truncationMode(.middle)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Button { onCopy(command) } label: {
-                    HStack(spacing: 4) {
-                        Icon(.copy, size: 12)
-                        Text(L10n.text("Copy"))
-                    }
+                    IconTitle(L10n.text("Copy"), .copy)
                 }
                     .buttonStyle(PillButtonStyle(.neutral, compact: true))
                     .accessibilityIdentifier(id)
@@ -178,7 +172,7 @@ public struct RemoteSheet: View {
                 stepsExpanded.toggle()
             } label: {
                 HStack(spacing: 5) {
-                    Icon(showSteps ? .chevronDown : .chevronRight, size: 11, weight: 1.3)
+                    Icon(showSteps ? .chevronDown : .chevronRight, size: 10, weight: 1.2, style: .outline)
                     Text(L10n.text("Show iPad / Tailscale setup"))
                 }
             }

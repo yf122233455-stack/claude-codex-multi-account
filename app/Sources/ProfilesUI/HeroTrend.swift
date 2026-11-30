@@ -35,17 +35,15 @@ public struct HeroTrend: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
             HStack(spacing: 6) {
-                Icon(icon, size: 13)
+                Icon(icon, size: 15, style: .outline)
                     .foregroundStyle(tint)
-                    .frame(width: 22, height: 22)
-                    .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(tint.opacity(0.13)))
                 Text(eyebrow)
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(Theme.text2)
                     .lineLimit(1)
             }
             Text(value)
-                .font(.system(size: 22, weight: .semibold, design: .rounded))
+                .font(.figure(28))
                 .monospacedDigit()
                 .foregroundStyle(Theme.text)
                 .lineLimit(1)

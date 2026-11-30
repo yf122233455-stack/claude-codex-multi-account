@@ -52,7 +52,8 @@ public struct NewProfileSheet: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.lg) {
             SheetHeader(L10n.text("New profile"), icon: .add,
-                        subtitle: L10n.text("Each profile is a separate Claude Desktop with its own login. Pick a name — it gets a colored badge so you can tell its Dock icon apart."))
+                        subtitle: L10n.text("Each profile is a separate Claude Desktop with its own login. Pick a name — it gets a colored badge so you can tell its Dock icon apart."),
+                        product: .claude)
 
             identityRow
                 .padding(Theme.Space.md)
@@ -72,7 +73,7 @@ public struct NewProfileSheet: View {
         }
         .padding(Theme.Space.xl)
         .frame(width: 440)
-        .background(Theme.canvas)
+        .background(AmbientBackground())
     }
 
     // MARK: Identity row — live preview disc beside the name field

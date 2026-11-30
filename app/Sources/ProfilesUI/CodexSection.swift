@@ -123,7 +123,6 @@ public struct CodexCardView: View {
 
     private var identityRow: some View {
         HStack(alignment: .center, spacing: Theme.Space.md) {
-            BadgeDisc(codex: stat, size: 36)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     Text(stat.name)
@@ -135,7 +134,7 @@ public struct CodexCardView: View {
                 HStack(spacing: 6) {
                     StatusDot(running: stat.running, size: 7)
                     if stat.running {
-                        (Text(L10n.text("Running")).foregroundColor(Theme.mint)
+                        (Text(L10n.text("Running")).foregroundColor(Theme.text2)
                          + Text(L10n.format(" · %lld Procs", stat.procs)).foregroundColor(Theme.text2))
                             .font(.system(size: 11.5))
                             .monospacedDigit()
@@ -157,7 +156,7 @@ public struct CodexCardView: View {
             primaryButton
             cliButton
             Spacer(minLength: 0)
-            DetailsLink { actions.details(stat.id) }
+            ActionCircle(.chevronRight, L10n.text("Details")) { actions.details(stat.id) }
                 .accessibilityIdentifier("codex-details-\(stat.id)")
         }
     }
@@ -198,32 +197,17 @@ public struct CodexCardView: View {
 
     /// Show (running) / Switch (another account is running) / Open.
     private var primaryButton: some View {
-        Button {
-            actions.open(stat.id)
-        } label: {
-            if stat.running {
-                IconTitle(L10n.text("Show Window"), .window)
-            } else if otherRunning {
-                IconTitle(L10n.text("Switch"), .restart)
-            } else {
-                IconTitle(L10n.text("Open"), .play)
-            }
-        }
-        .buttonStyle(PillButtonStyle(.mint))
-        .disabled(switching)
-        .help(otherRunning && !stat.running
-              ? L10n.text("Switching reopens the desktop app. Your local chats and project folders stay available.") : "")
-        .accessibilityIdentifier("codex-open-\(stat.id)")
+        ActionCircle(stat.running ? .window : (otherRunning ? .restart : .play),
+                     stat.running ? L10n.text("Show Window") : (otherRunning ? L10n.text("Switch") : L10n.text("Open")),
+                     kind: .primary) { actions.open(stat.id) }
+            .disabled(switching)
+            .accessibilityIdentifier("codex-open-\(stat.id)")
     }
 
     private var cliButton: some View {
-        Button {
+        ActionCircle(.terminal, L10n.text("Open the Codex CLI as this account in Terminal")) {
             actions.showTerminalMenu(stat.id, projects: projects)
-        } label: {
-            IconTitle("CLI", .terminal, chevron: true)
         }
-        .buttonStyle(PillButtonStyle(.neutral))
-        .help(L10n.text("Open the Codex CLI as this account in Terminal"))
         .accessibilityIdentifier("codex-cli-\(stat.id)")
     }
 }
@@ -235,11 +219,15 @@ public struct CodexSection: View {
     let actions: CodexSectionActions
     let columns: [GridItem]
 
+    let showsHeader: Bool
+
     public init(model: CodexSectionModel, actions: CodexSectionActions = CodexSectionActions(),
-                columns: [GridItem] = [GridItem(.adaptive(minimum: 300), spacing: Theme.Space.lg)]) {
+                columns: [GridItem] = [GridItem(.adaptive(minimum: 300), spacing: Theme.Space.lg)],
+                showsHeader: Bool = true) {
         self.model = model
         self.actions = actions
         self.columns = columns
+        self.showsHeader = showsHeader
     }
 
     private var summary: String {
@@ -248,23 +236,22 @@ public struct CodexSection: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.md) {
+            if showsHeader {
             ProductHeader(.codex, summary: summary) {
                 if model.switching {
                     Text(L10n.text("Switching Codex account…"))
                         .font(.system(size: 11))
                         .foregroundStyle(Theme.text2)
                 }
-                Button { actions.showProjectMenu(model.projects) } label: {
-                    IconTitle(L10n.text("Open Project Folder"), .terminal, chevron: true)
+                ActionCircle(.folder, model.anyRunning ? L10n.text("Open Project Folder")
+                                                       : L10n.text("Open one Codex account before opening a project folder.")) {
+                    actions.showProjectMenu(model.projects)
                 }
-                .buttonStyle(PillButtonStyle(.neutral, compact: true))
                 .disabled(model.switching || !model.anyRunning)
-                .help(model.anyRunning ? L10n.text("Open Project Folder")
-                                       : L10n.text("Open one Codex account before opening a project folder."))
                 .accessibilityIdentifier("codex-open-project-folder")
-                Button { actions.add() } label: { IconTitle(L10n.text("New Account"), .add) }
-                    .buttonStyle(PillButtonStyle(.neutral, compact: true))
+                ActionCircle(.add, L10n.text("New Codex account")) { actions.add() }
                     .accessibilityIdentifier("codex-add-account")
+            }
             }
             if let error = model.error {
                 errorBanner(error)
@@ -299,7 +286,7 @@ public struct CodexSection: View {
                 .foregroundStyle(Theme.text)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
-            Button { actions.dismissError() } label: { Icon(.close, size: 14) }
+            Button { actions.dismissError() } label: { Icon(.close, size: 15, style: .outline) }
                 .buttonStyle(IconButtonStyle())
                 .accessibilityIdentifier("codex-error-dismiss")
         }

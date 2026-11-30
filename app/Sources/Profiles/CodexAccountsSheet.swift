@@ -11,7 +11,7 @@ struct CodexAccountsSheet: View {
         VStack(alignment: .leading, spacing: Theme.Space.lg) {
             SheetHeader(L10n.text("Codex Accounts"), icon: .user,
                         subtitle: L10n.text("Sign in inside ChatGPT the first time you open an account. Switching reopens the desktop app. Your local chats and project folders stay available."),
-                        tint: Color(nsColor: .systemIndigo))
+                        tint: Color(nsColor: .systemIndigo), product: .codex)
 
             FormGroup(L10n.text("Accounts")) {
                 ScrollView {
@@ -81,30 +81,22 @@ struct CodexAccountsSheet: View {
         }
         .padding(Theme.Space.xl)
         .frame(width: 480)
-        .background(Theme.canvas)
+        .background(AmbientBackground())
         .onAppear { accounts.refreshProjects() }
     }
 
     private func accountRow(_ title: String, _ account: CodexAccount?) -> some View {
         HStack(spacing: Theme.Space.sm) {
-            Icon(account == nil ? .desktop : .user, size: 15)
+            Icon(account == nil ? .desktop : .user, size: 24)
                 .foregroundStyle(account == nil ? Theme.text2 : Color(nsColor: .systemIndigo))
-                .frame(width: 26, height: 26)
-                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Theme.surface2))
             Text(title)
                 .font(.system(size: 13))
                 .foregroundStyle(Theme.text)
                 .lineLimit(1)
             Spacer(minLength: Theme.Space.md)
-            Button {
+            ActionCircle(.play, L10n.text("Open"), kind: .primary) {
                 Task { await accounts.open(account) }
-            } label: {
-                HStack(spacing: 4) {
-                    Icon(.play, size: 12)
-                    Text(L10n.text("Open"))
-                }
             }
-            .buttonStyle(PillButtonStyle(.mint, compact: true))
             .disabled(accounts.switching)
         }
         .padding(.horizontal, Theme.Space.md)

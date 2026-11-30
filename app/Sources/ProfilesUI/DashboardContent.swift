@@ -40,6 +40,9 @@ public struct DashboardContent: View {
     /// The Codex account section under the Claude cards (nil hides it).
     let codex: CodexSectionModel?
     let codexActions: CodexSectionActions
+    /// Which sidebar page to render.
+    let page: DashboardPage
+    let totalMemoryMB: Double
 
     /// `scrolls: false` is for snapshots — `ImageRenderer` does not lay out a
     /// `ScrollView`'s content (it renders empty).
@@ -51,7 +54,11 @@ public struct DashboardContent: View {
                 onCardAction: @escaping (CardAction, String) -> Void = { _, _ in },
                 onNewProfile: @escaping () -> Void = {},
                 codex: CodexSectionModel? = nil,
-                codexActions: CodexSectionActions = CodexSectionActions()) {
+                codexActions: CodexSectionActions = CodexSectionActions(),
+                page: DashboardPage = .claude,
+                totalMemoryMB: Double = Double(ProcessInfo.processInfo.physicalMemory) / 1_048_576) {
+        self.page = page
+        self.totalMemoryMB = totalMemoryMB
         self.profiles = profiles
         self.cards = cards
         self.selection = selection
@@ -82,40 +89,83 @@ public struct DashboardContent: View {
         cards.filter { $0.state == .leaking && !$0.stat.isDefault }.map { $0.stat.displayName }
     }
 
-    private var page: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.xxl) {
-            KPIStripView(profiles: profiles, codex: codex?.stats ?? [], leaking: leakingNames)
-            VStack(alignment: .leading, spacing: Theme.Space.md) {
-                ProductHeader(.claude, summary: claudeSummary) {
-                    Button(action: onNewProfile) { IconTitle(L10n.text("New Profile"), .add) }
-                        .buttonStyle(PillButtonStyle(.neutral, compact: true))
+    private var codexSummary: String {
+        guard let codex else { return "" }
+        return L10n.format("%lld accounts · %lld running", codex.stats.count, codex.runningCount)
+    }
+
+    @ViewBuilder private var pageBody: some View {
+        switch page {
+        case .overview:
+            OverviewPage(profiles: profiles, codex: codex?.stats ?? [], leaking: leakingNames,
+                         totalMemoryMB: totalMemoryMB,
+                         onShowWindow: onShowWindow, onCodexOpen: codexActions.open,
+                         onDetails: onDetails, onCodexDetails: codexActions.details)
+        case .claude:
+            VStack(alignment: .leading, spacing: Theme.Space.xl) {
+                PageHeader("Claude", summary: claudeSummary) {
+                    ActionCircle(.add, L10n.text("New Profile"), action: onNewProfile)
                         .accessibilityIdentifier("claude-new-profile")
                 }
-                if !runningCards.isEmpty {
-                LazyVGrid(columns: columns, alignment: .leading, spacing: Theme.Space.lg) {
-                    ForEach(runningCards) { m in
-                        ProfileCardView(stat: m.stat, cpu: m.cpu, mem: m.mem,
-                                        state: m.state, selected: selection == m.id,
-                                        onDetails: onDetails, onRemote: onRemote,
-                                        onShowWindow: onShowWindow, onOpen: onOpen,
-                                        onCardAction: { action in onCardAction(action, m.id) },
-                                        fillsHeight: true)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                if !leakingNames.isEmpty {
+                    HStack(spacing: 6) {
+                        Circle().fill(Theme.alert).frame(width: 6, height: 6)
+                        Text(L10n.format("Handle leak: %@", leakingNames.joined(separator: ", ")))
+                            .font(.system(size: 12))
+                            .foregroundStyle(Theme.text2)
                     }
+                    .accessibilityIdentifier("fleet-leak-alert")
                 }
+                if !runningCards.isEmpty {
+                    LazyVGrid(columns: columns, alignment: .leading, spacing: Theme.Space.lg) {
+                        ForEach(runningCards) { m in
+                            ProfileCardView(stat: m.stat, cpu: m.cpu, mem: m.mem,
+                                            state: m.state, selected: selection == m.id,
+                                            onDetails: onDetails, onRemote: onRemote,
+                                            onShowWindow: onShowWindow, onOpen: onOpen,
+                                            onCardAction: { action in onCardAction(action, m.id) },
+                                            fillsHeight: true)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        }
+                    }
                 }
                 if !idleProfiles.isEmpty {
-                    CompactList(idleProfiles) { stat in
-                        ClaudeCompactRow(stat: stat, onOpen: onOpen, onRemote: onRemote, onDetails: onDetails)
+                    VStack(alignment: .leading, spacing: Theme.Space.sm) {
+                        Text(L10n.text("Not running")).eyebrow()
+                        CompactList(idleProfiles) { stat in
+                            ClaudeCompactRow(stat: stat, onOpen: onOpen, onRemote: onRemote, onDetails: onDetails)
+                        }
                     }
                 }
             }
-            if let codex {
-                CodexSection(model: codex, actions: codexActions, columns: columns)
+        case .codex:
+            VStack(alignment: .leading, spacing: Theme.Space.xl) {
+                PageHeader("Codex", summary: codexSummary) {
+                    if let codex {
+                        ActionCircle(.folder, codex.anyRunning ? L10n.text("Open Project Folder")
+                                                              : L10n.text("Open one Codex account before opening a project folder.")) {
+                            codexActions.showProjectMenu(codex.projects)
+                        }
+                        .disabled(codex.switching || !codex.anyRunning)
+                        .accessibilityIdentifier("codex-open-project-folder")
+                    }
+                    ActionCircle(.add, L10n.text("New Codex account")) { codexActions.add() }
+                        .accessibilityIdentifier("codex-add-account")
+                }
+                if let codex {
+                    CodexSection(model: codex, actions: codexActions, columns: columns, showsHeader: false)
+                }
             }
+        }
+    }
+
+    private var pageView: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            pageBody
             Spacer(minLength: 0)
         }
-        .padding(Theme.Space.xxl)
+        .padding(.horizontal, 32)
+        .padding(.vertical, 28)
         .frame(maxWidth: Self.maxContentWidth, alignment: .top)
         .frame(maxWidth: .infinity, maxHeight: scrolls ? nil : .infinity, alignment: .top)
     }
@@ -123,11 +173,11 @@ public struct DashboardContent: View {
     public var body: some View {
         Group {
             if scrolls {
-                ScrollView { page }
+                ScrollView { pageView }
             } else {
-                page
+                pageView
             }
         }
-        .background(Theme.canvas)
+        .background(AmbientBackground())
     }
 }

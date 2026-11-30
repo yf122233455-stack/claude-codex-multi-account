@@ -121,7 +121,7 @@ public struct ProfileDetailView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Theme.canvas)
+        .background(AmbientBackground())
         .navigationTitle(stat.displayName)
         .accessibilityIdentifier("profile-detail-\(stat.effSlug)")
     }
@@ -130,10 +130,9 @@ public struct ProfileDetailView: View {
 
     private var header: some View {
         HStack(alignment: .center, spacing: Theme.Space.lg) {
-            BadgeDisc(stat: stat, size: 52)
             VStack(alignment: .leading, spacing: Theme.Space.xs) {
                 Text(stat.displayName)
-                    .font(.system(size: 24, weight: .bold))
+                    .font(.system(size: 26, weight: .light))
                     .foregroundStyle(Theme.text)
                     .lineLimit(1)
                 statusLine
@@ -177,20 +176,16 @@ public struct ProfileDetailView: View {
             // dead Show Window. Throttle/Restart/overflow stay running-only: a stopped
             // instance has nothing to throttle, restart, or quit.
             if stat.running {
-                Button { onShowWindow(stat.effSlug) } label: { iconTitle(L10n.text("Show Window"), .window) }
-                    .buttonStyle(PillButtonStyle(.mint))
+                ActionCircle(.window, L10n.text("Show Window"), kind: .primary) { onShowWindow(stat.effSlug) }
                     .accessibilityIdentifier("detail-\(stat.effSlug)-showwindow")
                 remoteButton
-                Button { onAction(.throttle) } label: { iconTitle(L10n.text("Throttle CPU"), .throttle) }
-                    .buttonStyle(PillButtonStyle(.neutral))
+                ActionCircle(.throttle, L10n.text("Throttle CPU")) { onAction(.throttle) }
                     .accessibilityIdentifier("detail-\(stat.effSlug)-throttle")
-                Button { onAction(.restart) } label: { iconTitle(L10n.text("Restart"), .restart) }
-                    .buttonStyle(PillButtonStyle(.neutral))
+                ActionCircle(.restart, L10n.text("Restart")) { onAction(.restart) }
                     .accessibilityIdentifier("detail-\(stat.effSlug)-restart")
                 overflowControl
             } else {
-                Button { onOpen(stat.effSlug) } label: { iconTitle(L10n.text("Open"), .play) }
-                    .buttonStyle(PillButtonStyle(.mint))
+                ActionCircle(.play, L10n.text("Open"), kind: .primary) { onOpen(stat.effSlug) }
                     .accessibilityIdentifier("detail-\(stat.effSlug)-open")
                 remoteButton
             }
@@ -201,22 +196,14 @@ public struct ProfileDetailView: View {
     /// Remote pill with the mint live-dot when the profile's Claude Code session is
     /// up. Shared by both action-bar variants (running/default and stopped).
     private var remoteButton: some View {
-        Button { onRemote(stat.effSlug) } label: {
-            HStack(spacing: 5) {
-                Icon(.remote, size: 13)
-                Text(L10n.text("Remote"))
-                if stat.remote { Circle().fill(Theme.mint).frame(width: 6, height: 6) }
-            }
+        ActionCircle(.remote, stat.remote ? L10n.text("Remote · live") : L10n.text("Remote"), badge: stat.remote) {
+            onRemote(stat.effSlug)
         }
-        .buttonStyle(PillButtonStyle(.neutral))
         .accessibilityIdentifier("detail-\(stat.effSlug)-remote")
     }
 
     private func iconTitle(_ title: String, _ icon: RIcon) -> some View {
-        HStack(spacing: 5) {
-            Icon(icon, size: 13)
-            Text(title)
-        }
+        IconTitle(title, icon)
     }
 
     private var overflowControl: some View {
@@ -228,10 +215,11 @@ public struct ProfileDetailView: View {
                 .action(L10n.text("Force Quit"), destructive: true) { onCardAction(.force) },
             ])
         } label: {
-            Icon(.more, size: 18)
+            Icon(.more, size: 15, weight: 1.05, style: .outline)
         }
-        .buttonStyle(IconButtonStyle())
+        .buttonStyle(CircleIconButtonStyle(.neutral))
         .help(L10n.text("More"))
+        .accessibilityLabel(L10n.text("More"))
         .accessibilityIdentifier("detail-\(stat.effSlug)-overflow")
     }
 
