@@ -86,12 +86,16 @@ public struct ProfileDetailView: View {
     private var content: some View {
         VStack(alignment: .leading, spacing: Theme.Space.xl) {
             header
+                .entrance(0, distance: 8)
             actionBar
+                .entrance(1, distance: 8)
             // Metrics are meaningful only while the instance is alive; a stopped
             // profile shows its sections (clean tiers / badge / remove) directly.
             if stat.running || stat.isDefault {
                 heroCharts
+                    .entrance(2)
                 statStrip
+                    .entrance(3)
             }
             InstanceSections(
                 stat: stat,
@@ -102,6 +106,7 @@ public struct ProfileDetailView: View {
                 snapshotRemoveExpanded: snapshotRemoveExpanded,
                 onAction: onAction
             )
+            .entrance(4)
             Spacer(minLength: 0)
         }
         .padding(Theme.Space.xxl)

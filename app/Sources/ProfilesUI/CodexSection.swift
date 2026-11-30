@@ -258,11 +258,12 @@ public struct CodexSection: View {
             }
             if model.anyRunning {
             LazyVGrid(columns: columns, alignment: .leading, spacing: Theme.Space.lg) {
-                ForEach(model.stats.filter(\.running)) { s in
+                ForEach(Array(model.stats.filter(\.running).enumerated()), id: \.element.id) { i, s in
                     CodexCardView(stat: s, cpu: model.cpu[s.id] ?? [], mem: model.mem[s.id] ?? [],
                                   otherRunning: model.anyRunning && !s.running, switching: model.switching,
                                   projects: model.projects, actions: actions, fillsHeight: true)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        .entrance(1 + i)
                 }
             }
             }
@@ -272,6 +273,7 @@ public struct CodexSection: View {
                     CodexCompactRow(stat: s, otherRunning: model.anyRunning, switching: model.switching,
                                     projects: model.projects, actions: actions)
                 }
+                .entrance(2)
             }
         }
         .accessibilityIdentifier("codex-section")

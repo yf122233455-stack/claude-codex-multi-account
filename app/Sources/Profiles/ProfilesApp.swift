@@ -46,7 +46,8 @@ struct ProfilesApp: App {
     }
 
     var body: some Scene {
-        WindowGroup("Claude Profiles + Codex") {
+        // A new id starts from `defaultSize` instead of a remembered small frame.
+        WindowGroup("Claude Profiles + Codex", id: "dashboard") {
             // Tile-first: no sidebar. The overview is the card grid or the list;
             // a card's "Details ›" (or a list row) pushes the detail page.
             DashboardView(store: store, page: $page,
@@ -91,8 +92,9 @@ struct ProfilesApp: App {
 
                     }
                 }
-            .frame(minWidth: 620, idealWidth: 1120, maxWidth: .infinity,
-                   minHeight: 520, idealHeight: 780, maxHeight: .infinity)
+            // Tall enough that sheets (Settings, Remote) always fit inside the window.
+            .frame(minWidth: 760, idealWidth: 1200, maxWidth: .infinity,
+                   minHeight: 660, idealHeight: 820, maxHeight: .infinity)
             .background(Theme.canvas)
             .preferredColorScheme(appearance.colorScheme)
             // Let the ambient glow run under a transparent title bar.
@@ -127,6 +129,7 @@ struct ProfilesApp: App {
                 Text(pending.message)
             }
         }
+        .defaultSize(width: 1200, height: 820)
         .windowToolbarStyle(.unified)
         // Min size follows the content's minimum, freely resizable above it.
         .windowResizability(.contentMinSize)

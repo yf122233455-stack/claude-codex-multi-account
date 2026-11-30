@@ -92,6 +92,7 @@ public struct HeroTrend: View {
         .chartXAxis(.hidden)
         .chartYAxis(.hidden)
         .chartLegend(.hidden)
+        .animation(Motion.power2Out(0.6), value: series)
         .accessibilityHidden(true)
     }
 }

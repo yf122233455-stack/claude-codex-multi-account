@@ -107,6 +107,7 @@ public struct DashboardContent: View {
                     ActionCircle(.add, L10n.text("New Profile"), action: onNewProfile)
                         .accessibilityIdentifier("claude-new-profile")
                 }
+                .entrance(0, distance: 8)
                 if !leakingNames.isEmpty {
                     HStack(spacing: 6) {
                         Circle().fill(Theme.alert).frame(width: 6, height: 6)
@@ -118,7 +119,7 @@ public struct DashboardContent: View {
                 }
                 if !runningCards.isEmpty {
                     LazyVGrid(columns: columns, alignment: .leading, spacing: Theme.Space.lg) {
-                        ForEach(runningCards) { m in
+                        ForEach(Array(runningCards.enumerated()), id: \.element.id) { i, m in
                             ProfileCardView(stat: m.stat, cpu: m.cpu, mem: m.mem,
                                             state: m.state, selected: selection == m.id,
                                             onDetails: onDetails, onRemote: onRemote,
@@ -126,6 +127,7 @@ public struct DashboardContent: View {
                                             onCardAction: { action in onCardAction(action, m.id) },
                                             fillsHeight: true)
                                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                                .entrance(1 + i)
                         }
                     }
                 }
@@ -135,6 +137,7 @@ public struct DashboardContent: View {
                         CompactList(idleProfiles) { stat in
                             ClaudeCompactRow(stat: stat, onOpen: onOpen, onRemote: onRemote, onDetails: onDetails)
                         }
+                        .entrance(1 + runningCards.count)
                     }
                 }
             }
@@ -152,6 +155,7 @@ public struct DashboardContent: View {
                     ActionCircle(.add, L10n.text("New Codex account")) { codexActions.add() }
                         .accessibilityIdentifier("codex-add-account")
                 }
+                .entrance(0, distance: 8)
                 if let codex {
                     CodexSection(model: codex, actions: codexActions, columns: columns, showsHeader: false)
                 }
@@ -161,7 +165,12 @@ public struct DashboardContent: View {
 
     private var pageView: some View {
         VStack(alignment: .leading, spacing: 0) {
+            // Page switch: the new page fades + rises in (GSAP crossfade), and its
+            // children replay their staggered entrances.
             pageBody
+                .id(page)
+                .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 10)),
+                                        removal: .opacity))
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 32)

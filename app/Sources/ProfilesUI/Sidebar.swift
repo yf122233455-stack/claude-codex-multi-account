@@ -36,6 +36,9 @@ public struct SidebarView: View {
     let onCleanup: () -> Void
     let onSettings: () -> Void
 
+    /// The active-item highlight is one shared shape that slides between items.
+    @Namespace private var highlight
+
     public init(page: Binding<DashboardPage>, claudeRunning: Int, codexRunning: Int,
                 claudeAlert: Bool = false, onCleanup: @escaping () -> Void = {},
                 onSettings: @escaping () -> Void = {}) {
@@ -94,7 +97,9 @@ public struct SidebarView: View {
 
     private func item(_ p: DashboardPage, trailing: Int?, alert: Bool) -> some View {
         let selected = page == p
-        return Button { page = p } label: {
+        return Button {
+            withAnimation(Motion.expoOut(0.55)) { page = p }
+        } label: {
             HStack(spacing: 10) {
                 Icon(p.icon, size: 16, style: .outline)
                     .foregroundStyle(selected ? Theme.accent : Theme.text2)
@@ -118,16 +123,19 @@ public struct SidebarView: View {
             }
             .padding(.horizontal, 10)
             .frame(height: 32)
-            .background(
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .fill(selected ? LinearGradient(colors: [Theme.accent.opacity(0.18), Theme.accent.opacity(0.06)],
-                                                    startPoint: .leading, endPoint: .trailing)
-                                   : LinearGradient(colors: [.clear], startPoint: .leading, endPoint: .trailing))
-            )
+            .background {
+                if selected {
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                        .fill(LinearGradient(colors: [Theme.accent.opacity(0.18), Theme.accent.opacity(0.06)],
+                                             startPoint: .leading, endPoint: .trailing))
+                        .matchedGeometryEffect(id: "sidebar-highlight", in: highlight)
+                }
+            }
             .overlay(alignment: .leading) {
                 if selected {
                     Capsule().fill(Theme.accent).frame(width: 3, height: 16).offset(x: -8)
                         .shadow(color: Theme.accent.opacity(0.7), radius: 4)
+                        .matchedGeometryEffect(id: "sidebar-bar", in: highlight)
                 }
             }
             .contentShape(Rectangle())

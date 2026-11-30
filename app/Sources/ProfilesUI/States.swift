@@ -71,7 +71,7 @@ public struct LoadingSkeletonView: View {
         .background(AmbientBackground())
         .onAppear {
             guard !snapshotMode else { return }
-            withAnimation(.easeInOut(duration: 1.2).repeatForever(autoreverses: false)) {
+            withAnimation(Motion.power2InOut(1.2).repeatForever(autoreverses: false)) {
                 shimmer = true
             }
         }

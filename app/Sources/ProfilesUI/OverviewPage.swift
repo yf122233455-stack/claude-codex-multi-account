@@ -53,17 +53,27 @@ public struct OverviewPage: View {
                                             profiles.count + codex.count, claudeRunning.count + codexRunning.count)) {
                 EmptyView()
             }
+            .entrance(0, distance: 8)
             memoryCard
+                .entrance(1)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: Theme.Space.md)],
                       alignment: .leading, spacing: Theme.Space.md) {
-                stat(.activity, Theme.mint, L10n.text("Running"), "\(claudeRunning.count + codexRunning.count)",
+                stat(.activity, Theme.mint, L10n.text("Running"), Double(claudeRunning.count + codexRunning.count),
+                     format: { "\(Int($0.rounded()))" },
                      sub: L10n.format("Claude %lld · Codex %lld", claudeRunning.count, codexRunning.count))
-                stat(.cpu, Theme.accent, "CPU", formatCPU(totalCPU), sub: L10n.text("per-core sum"))
-                stat(.terminal, Theme.secondary, L10n.text("Terminals"), "\(terminals)", sub: L10n.text("in Claude profiles"))
-                stat(.handles, leaking.isEmpty ? Theme.text2 : Theme.alert, L10n.text("Handles"), "\(worstHandle.used)",
+                    .entrance(2)
+                stat(.cpu, Theme.accent, "CPU", totalCPU, format: { formatCPU(($0 * 10).rounded() / 10) },
+                     sub: L10n.text("per-core sum"))
+                    .entrance(3)
+                stat(.terminal, Theme.secondary, L10n.text("Terminals"), Double(terminals), format: { "\(Int($0.rounded()))" },
+                     sub: L10n.text("in Claude profiles"))
+                    .entrance(4)
+                stat(.handles, leaking.isEmpty ? Theme.text2 : Theme.alert, L10n.text("Handles"), Double(worstHandle.used),
+                     format: { "\(Int($0.rounded()))" },
                      sub: leaking.isEmpty ? L10n.format("of %lld", worstHandle.max)
                                           : L10n.format("%lld leaking", leaking.count),
                      alert: !leaking.isEmpty)
+                    .entrance(5)
             }
             runningList
             recentList
@@ -88,8 +98,8 @@ public struct OverviewPage: View {
                     .font(.system(size: 13))
                     .foregroundStyle(Theme.text3)
             }
-            GeometryReader { geo in
-                let w = geo.size.width
+            FillProgress(delay: 0.25) { p in GeometryReader { geo in
+                let w = geo.size.width * p
                 HStack(spacing: 3) {
                     Capsule().fill(LinearGradient(colors: [Theme.accent.opacity(0.75), Theme.accent],
                                                   startPoint: .leading, endPoint: .trailing))
@@ -101,7 +111,7 @@ public struct OverviewPage: View {
                         .shadow(color: Theme.secondary.opacity(0.55), radius: 5)
                     Capsule().fill(Theme.surface3)
                 }
-            }
+            } }
             .frame(height: 6)
             HStack(spacing: Theme.Space.lg) {
                 legend(Theme.cpuLine, "Claude", formatMemoryMB(claudeMem))
@@ -130,14 +140,15 @@ public struct OverviewPage: View {
         .font(.system(size: 11))
     }
 
-    private func stat(_ icon: RIcon, _ tint: Color, _ label: String, _ value: String, sub: String,
+    private func stat(_ icon: RIcon, _ tint: Color, _ label: String, _ value: Double,
+                      format: @escaping (Double) -> String, sub: String,
                       alert: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 Icon(icon, size: 14, style: .outline).foregroundStyle(tint)
                 Text(label).eyebrow()
             }
-            Text(value)
+            Text(format(value))
                 .font(.figure(28))
                 .monospacedDigit()
                 .foregroundStyle(Theme.text)
@@ -242,6 +253,7 @@ public struct OverviewPage: View {
                     ActionCircle(.chevronRight, L10n.text("Details"), action: e.details)
                 }
                 .padding(.vertical, 8)
+                .entrance(6 + i, distance: 10)
             }
         }
     }

@@ -24,7 +24,7 @@ public struct StatusDot: View {
                     .opacity(snapshotMode ? 1.0 : (pulsing ? 0.55 : 1.0))
                     .onAppear {
                         guard !snapshotMode else { return }
-                        withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true)) {
+                        withAnimation(Motion.sineInOut(1.6).repeatForever(autoreverses: true)) {
                             pulsing = true
                         }
                     }

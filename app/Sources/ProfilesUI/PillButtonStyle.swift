@@ -82,9 +82,11 @@ private struct PillButtonBody: View {
                     .strokeBorder(stroke, lineWidth: 0.5)
             )
             .opacity(isEnabled ? 1 : 0.45)
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
             .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.button, style: .continuous))
             .onHover { hovering = $0 }
-            .animation(.easeOut(duration: 0.12), value: hovering)
+            .animation(Motion.power2Out(0.2), value: hovering)
+            .animation(Motion.backOut(0.25), value: configuration.isPressed)
             .pointerCursor()
     }
 }
@@ -206,8 +208,10 @@ private struct CircleIconBody: View {
             )
             .contentShape(Circle())
             .opacity(isEnabled ? 1 : 0.4)
+            .scaleEffect(configuration.isPressed ? 0.9 : (hovering && isEnabled ? 1.08 : 1))
             .onHover { hovering = $0 }
-            .animation(.easeOut(duration: 0.12), value: hovering)
+            .animation(Motion.backOut(0.35), value: hovering)
+            .animation(Motion.backOut(0.25), value: configuration.isPressed)
             .pointerCursor()
     }
 }

@@ -41,13 +41,6 @@ struct DashboardView: View {
     /// view stays pure of engine calls (matching Remote).
     var onCardAction: (CardAction, String) -> Void = { _, _ in }
 
-    /// Dim the detail content when the window isn't key/active — a quiet inactive
-    /// tell, matching macOS sidebar/material behavior. `\.controlActiveState`
-    /// (`.key`/`.active`/`.inactive`) is the SDK-14 portable signal; macOS 15's
-    /// `\.appearsActive` (the plan's reference) isn't in this toolchain's SDK.
-    @Environment(\.controlActiveState) private var controlActiveState
-
-    private var appearsActive: Bool { controlActiveState != .inactive }
 
     @State private var cpuHistory: [String: [Double]] = [:]
     @State private var memHistory: [String: [Double]] = [:]
@@ -96,8 +89,8 @@ struct DashboardView: View {
             if !navPath.isEmpty { navPath = [] }
             selection = nil
         }
-        // Inactive-window dim: a subtle whole-pane fade when the window loses key.
-        .opacity(appearsActive ? 1 : 0.85)
+        // (No inactive-window dim: `.opacity` on the stack is applied per layer, so a
+        // pushed detail page turned see-through and the overview bled through it.)
         .onChange(of: store.profiles) { _, fresh in
             ingest(fresh)
             // Same 2s cadence for the Codex desktop's tree metrics.

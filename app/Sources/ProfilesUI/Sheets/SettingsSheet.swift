@@ -93,6 +93,31 @@ public struct SettingsSheet: View {
         VStack(alignment: .leading, spacing: Theme.Space.lg) {
             SheetHeader(L10n.text("Settings"), icon: .settings, tint: Color(nsColor: .systemGray))
 
+            // The groups scroll inside a bounded area so the sheet always fits the
+            // window (title and Done stay put). Snapshots render them unscrolled.
+            if snapshotMode {
+                groups
+            } else {
+                ScrollView { groups.padding(.bottom, 2) }
+                    .scrollIndicators(.automatic)
+                    .frame(height: 430)
+            }
+
+            HStack {
+                Spacer(minLength: 0)
+                Button { onClose() } label: { Text(L10n.text("Done")) }
+                    .buttonStyle(PillButtonStyle(.prominentCoral))
+                    .keyboardShortcut(.defaultAction)
+                    .accessibilityIdentifier("settings-done")
+            }
+        }
+        .padding(Theme.Space.xl)
+        .frame(width: 480)
+        .background(AmbientBackground())
+    }
+
+    private var groups: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.lg) {
             FormGroup(L10n.text("General")) {
                 row(L10n.text("Display Language")) { languageControl }
                 FormDivider()
@@ -112,18 +137,7 @@ public struct SettingsSheet: View {
             if let routing {
                 routingSection(routing)
             }
-
-            HStack {
-                Spacer(minLength: 0)
-                Button { onClose() } label: { Text(L10n.text("Done")) }
-                    .buttonStyle(PillButtonStyle(.prominentCoral))
-                    .keyboardShortcut(.defaultAction)
-                    .accessibilityIdentifier("settings-done")
-            }
         }
-        .padding(Theme.Space.xl)
-        .frame(width: 480)
-        .background(AmbientBackground())
     }
 
     private func row<C: View>(_ title: String, @ViewBuilder control: () -> C) -> some View {

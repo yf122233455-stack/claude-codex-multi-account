@@ -32,7 +32,9 @@ public struct CodexDetailView: View {
     private var content: some View {
         VStack(alignment: .leading, spacing: Theme.Space.xl) {
             header
+                .entrance(0, distance: 8)
             actionBar
+                .entrance(1, distance: 8)
             if stat.running {
                 AdaptiveRow(minItemWidth: 210) {
                     HeroTrend(icon: .cpu, eyebrow: "CPU", value: formatCPU(stat.cpu),
@@ -41,11 +43,14 @@ public struct CodexDetailView: View {
                     HeroTrend(icon: .memory, eyebrow: L10n.text("Memory"), value: formatMemoryMB(stat.mem),
                               sub: memSub, subTint: Theme.text3, series: mem, tint: Theme.memLine)
                 }
+                .entrance(2)
             } else {
                 notRunningNote
             }
             statStrip
+                .entrance(3)
             aboutCard
+                .entrance(4)
             Spacer(minLength: 0)
         }
         .padding(Theme.Space.xxl)
