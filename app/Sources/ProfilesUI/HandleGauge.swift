@@ -28,7 +28,7 @@ public struct HandleGauge: View {
 
     private var barColor: Color { leaking ? Theme.amber : Theme.text4 }
 
-    private var glyph: String { leaking ? "exclamationmark.triangle.fill" : "terminal" }
+    private var glyph: RIcon { leaking ? .warning : .terminal }
 
     private var glyphColor: Color { leaking ? Theme.amber : Theme.text3 }
 
@@ -49,12 +49,11 @@ public struct HandleGauge: View {
                         .frame(width: Swift.max(geo.size.width * ratio, 2))
                 }
             }
-            .frame(height: 4)
+            .frame(height: 5)
 
             // Glyph + label channel
             HStack(spacing: Theme.Space.xs) {
-                Image(systemName: glyph)
-                    .font(.system(size: 10, weight: .semibold))
+                Icon(glyph, size: 12)
                     .foregroundStyle(glyphColor)
                 Text(label)
                     .font(.system(size: 11))
@@ -64,8 +63,7 @@ public struct HandleGauge: View {
                     // The "climbing" tell is an up-arrow (not a second warning
                     // triangle): ⚠ N leaked  ↑ climbing.
                     HStack(spacing: 2) {
-                        Image(systemName: "arrow.up")
-                            .font(.system(size: 9, weight: .bold))
+                        Icon(.arrowUp, size: 10, weight: 1.3)
                         Text(L10n.text("climbing"))
                             .font(.system(size: 11))
                     }

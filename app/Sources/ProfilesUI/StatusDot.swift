@@ -19,7 +19,7 @@ public struct StatusDot: View {
             if running {
                 Circle()
                     .fill(Theme.mint)
-                    .overlay(Circle().strokeBorder(Theme.canvas, lineWidth: 1.5))
+                    .background(Circle().fill(Theme.mint.opacity(0.25)).padding(-2))
                     .opacity(snapshotMode ? 1.0 : (pulsing ? 0.55 : 1.0))
                     .onAppear {
                         guard !snapshotMode else { return }
@@ -29,7 +29,7 @@ public struct StatusDot: View {
                     }
             } else {
                 Circle()
-                    .strokeBorder(Theme.text4, lineWidth: 1.5)
+                    .strokeBorder(Theme.text3, lineWidth: 1.5)
             }
         }
         .frame(width: size, height: size)

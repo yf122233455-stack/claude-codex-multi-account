@@ -8,7 +8,7 @@ import ProfilesCore
 public enum ProfileViewMode: String, CaseIterable, Identifiable, Sendable {
     case grid, list
     public var id: String { rawValue }
-    public var symbol: String { self == .grid ? "square.grid.2x2" : "list.bullet" }
+    public var icon: RIcon { self == .grid ? .grid : .list }
     public var label: String { self == .grid ? L10n.text("Grid") : L10n.text("List") }
 }
 
@@ -57,18 +57,17 @@ public struct ProfileListView: View {
     }
 
     private func headerCell(_ s: String, width: CGFloat, align: Alignment = .leading) -> some View {
-        Text(s.uppercased())
-            .font(.system(size: 10, weight: .semibold))
-            .tracking(0.5)
-            .foregroundStyle(Theme.text3)
+        Text(s)
+            .font(.system(size: 11, weight: .medium))
+            .foregroundStyle(Theme.text2)
             .frame(width: width, alignment: align)
     }
 
     private var header: some View {
         HStack(spacing: Theme.Space.md) {
-            Text(L10n.text("PROFILE"))
-                .font(.system(size: 10, weight: .semibold)).tracking(0.5)
-                .foregroundStyle(Theme.text3)
+            Text(L10n.text("Profile"))
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(Theme.text2)
                 .frame(maxWidth: .infinity, alignment: .leading)
             headerCell(L10n.text("Status"), width: Col.status)
             headerCell("CPU", width: Col.cpu, align: .trailing)
@@ -76,8 +75,8 @@ public struct ProfileListView: View {
             headerCell(L10n.text("Terms"), width: Col.term, align: .trailing)
             headerCell(L10n.text("Handles"), width: Col.handles, align: .trailing)
         }
-        .padding(.horizontal, Theme.Space.md)
-        .padding(.vertical, Theme.Space.sm)
+        .padding(.horizontal, Theme.Space.lg)
+        .padding(.vertical, Theme.Space.sm + 2)
     }
 
     private func numCell(_ s: String, width: CGFloat) -> some View {
@@ -92,9 +91,9 @@ public struct ProfileListView: View {
         return HStack(spacing: Theme.Space.md) {
             HStack(spacing: Theme.Space.sm) {
                 StatusDot(running: stat.running, size: 7)
-                BadgeDisc(stat: stat, size: 18)
+                BadgeDisc(stat: stat, size: 22)
                 Text(stat.displayName)
-                    .font(.system(size: 13))
+                    .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(Theme.text)
                     .lineLimit(1)
                 Spacer(minLength: 0)
@@ -111,11 +110,11 @@ public struct ProfileListView: View {
             numCell(stat.running ? "\(stat.ptys)" : "—", width: Col.term)
             numCell(stat.running ? "\(stat.ptmx)/\(stat.ptmxMax)" : "—", width: Col.handles)
         }
-        .padding(.horizontal, Theme.Space.md)
-        .padding(.vertical, 7)
+        .padding(.horizontal, Theme.Space.lg)
+        .padding(.vertical, 9)
         .background(
-            RoundedRectangle(cornerRadius: Theme.Radius.button, style: .continuous)
-                .fill(isSel ? Theme.coral.opacity(0.16) : Color.clear)
+            Rectangle()
+                .fill(isSel ? Theme.accent.opacity(0.14) : Color.clear)
         )
         .contentShape(Rectangle())
         .onTapGesture { selection = stat.effSlug }
@@ -144,7 +143,7 @@ public struct ProfileListView: View {
             ForEach(ordered) { stat in
                 row(stat)
                 if stat.id != ordered.last?.id {
-                    Divider().overlay(Theme.hairline).padding(.horizontal, Theme.Space.md)
+                    Rectangle().fill(Theme.hairline).frame(height: 1).padding(.leading, Theme.Space.lg + 15 + 22)
                 }
             }
         }
@@ -153,7 +152,7 @@ public struct ProfileListView: View {
     public var body: some View {
         VStack(spacing: 0) {
             header
-            Divider().overlay(Theme.hairline)
+            Rectangle().fill(Theme.hairline).frame(height: 1)
             // `ImageRenderer` (the snapshot harness) proposes a nil height into a
             // `ScrollView`, collapsing its content to empty — the very blank-rows
             // bug we're fixing. So render the rows directly under the snapshot, and
@@ -168,7 +167,9 @@ public struct ProfileListView: View {
                 .scrollContentBackground(.hidden)
             }
         }
-        .padding(Theme.Space.sm)
+        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
+        .groupedSurface()
+        .padding(Theme.Space.xl)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(Theme.canvas)
         .accessibilityIdentifier("profile-table")

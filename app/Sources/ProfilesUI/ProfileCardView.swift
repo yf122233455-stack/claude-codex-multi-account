@@ -53,8 +53,9 @@ public struct ProfileCardView: View {
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.md) {
+        VStack(alignment: .leading, spacing: 0) {
             identityRow
+                .padding(.bottom, Theme.Space.md)
             content
         }
         .padding(Theme.Space.lg)
@@ -62,7 +63,11 @@ public struct ProfileCardView: View {
         .background(cardSurface)
         .overlay(cardStroke)
         .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
-        .opacity(stat.running || stat.isDefault ? 1.0 : 0.6)
+        .background(
+            RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
+                .fill(Theme.surface1)
+                .shadow(color: Theme.shadow, radius: 3, y: 1)
+        )
     }
 
     // MARK: Surfaces / stroke
@@ -72,20 +77,17 @@ public struct ProfileCardView: View {
             .fill(Theme.surface1)
     }
 
-    /// The leak accent border: amber when actively leaking, nothing otherwise. There's
-    /// no coral tier anymore — a leak is a leak. The restricted default instance never
-    /// gets the accent border (its leak shows as an informational line in-card). The
-    /// coral *selection* ring is a separate concern handled below.
+    /// The leak accent border: amber when actively leaking, nothing otherwise. The
+    /// restricted default instance never gets the accent border (its leak shows as an
+    /// informational line in-card). The accent *selection* ring wins over it.
     private var severityStroke: (color: Color, width: CGFloat)? {
         guard !stat.isDefault else { return nil }
         return state == .leaking ? (Theme.amber, 1.5) : nil
     }
 
     private var cardStroke: some View {
-        // Selection (coral) wins over severity so the focused card always reads as
-        // selected; otherwise the severity accent, else the resting hairline.
         let resolved: (Color, CGFloat) = selected
-            ? (Theme.coral, 1.5)
+            ? (Theme.accent, 2)
             : (severityStroke ?? (Theme.hairline, 1))
         return RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
             .strokeBorder(resolved.0, lineWidth: resolved.1)
@@ -94,25 +96,27 @@ public struct ProfileCardView: View {
     // MARK: Identity row (shared)
 
     private var identityRow: some View {
-        HStack(spacing: Theme.Space.md) {
-            BadgeDisc(stat: stat, size: 34)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(stat.displayName)
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(Theme.text)
-                    .lineLimit(1)
-                if stat.isDefault {
-                    HStack(spacing: 3) {
-                        Image(systemName: "lock.fill").font(.system(size: 8))
+        HStack(alignment: .center, spacing: Theme.Space.md) {
+            BadgeDisc(stat: stat, size: 36)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(stat.displayName)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(Theme.text)
+                        .lineLimit(1)
+                    if stat.isDefault {
                         Text(L10n.text("System"))
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundStyle(Theme.text2)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1)
+                            .background(Capsule().fill(Theme.surface3))
                     }
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(Theme.text3)
                 }
+                statusLine
             }
             Spacer(minLength: Theme.Space.sm)
-            // Overflow (Restart / Quit / Force Quit) — running instances only; a
-            // stopped profile has nothing to quit/restart, so it gets no menu.
+            // Overflow (Restart / Quit / Force Quit) — running instances only.
             if showsOverflow {
                 overflowControl
             }
@@ -124,13 +128,13 @@ public struct ProfileCardView: View {
     private var showsOverflow: Bool { stat.running }
 
     private var overflowGlyph: some View {
-        Image(systemName: "ellipsis.circle")
-            .font(.system(size: 16))
-            .foregroundStyle(Theme.text3)
+        Icon(.more, size: 18)
+            .foregroundStyle(Theme.text2)
+            .padding(4)
     }
 
     /// Native `Menu` live; a plain glyph under `ImageRenderer` (a `Menu` paints empty
-    /// headless, so snapshotMode keeps the deterministic glyph — goldens unchanged).
+    /// headless, so snapshotMode keeps the deterministic glyph).
     @ViewBuilder private var overflowControl: some View {
         if snapshotMode {
             overflowGlyph
@@ -143,7 +147,9 @@ public struct ProfileCardView: View {
                 Button(L10n.text("Quit")) { onCardAction(.quit) }
                 Button(L10n.text("Force Quit"), role: .destructive) { onCardAction(.force) }
             } label: {
-                overflowGlyph
+                // AppKit-backed menu labels keep only Text/Image — a Canvas glyph
+                // collapses — so the live menu uses the glyph as a template image.
+                Image(nsImage: RIcon.more.templateImage(size: 18, weight: 1))
             }
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
@@ -165,148 +171,179 @@ public struct ProfileCardView: View {
         }
     }
 
+    /// The one-line status under the name: dot + state + process/terminal counts.
+    @ViewBuilder private var statusLine: some View {
+        HStack(spacing: 6) {
+            StatusDot(running: stat.running, size: 7)
+            if stat.running {
+                (Text(L10n.text("Running")).foregroundColor(Theme.mint)
+                 + Text(L10n.format(" · %lld Procs · %lld Terminals", stat.procs, stat.ptys)).foregroundColor(Theme.text2))
+                    .font(.system(size: 11.5))
+                    .monospacedDigit()
+                    .lineLimit(1)
+            } else {
+                Text(stat.isDefault ? L10n.text("Stopped · default instance") : L10n.text("Stopped"))
+                    .font(.system(size: 11.5))
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.text2)
+                    .lineLimit(1)
+            }
+        }
+    }
+
     // MARK: Running
 
     private var runningContent: some View {
         VStack(alignment: .leading, spacing: Theme.Space.md) {
-            statusLine
             metricRow
             HandleGauge(used: stat.ptmx, max: stat.ptmxMax, state: state)
-            actionRow
-        }
-    }
-
-    private var statusLine: some View {
-        HStack(spacing: Theme.Space.sm) {
-            StatusDot(running: true)
-            (Text(L10n.text("Running")).foregroundColor(Theme.mint)
-             + Text(L10n.format(" · %lld Procs · %lld Terminals", stat.procs, stat.ptys)).foregroundColor(Theme.text3))
-                .font(.system(size: 12))
-                .monospacedDigit()
+            Spacer(minLength: 0)
+            footer {
+                showWindowButton
+                remoteButton
+                Spacer(minLength: 0)
+                detailsButton
+            }
         }
     }
 
     private var metricRow: some View {
-        HStack(alignment: .top, spacing: Theme.Space.lg) {
-            metricCell(eyebrow: "CPU", value: formatCPU(stat.cpu), series: cpu, tint: Theme.cpuLine)
-            metricCell(eyebrow: L10n.text("MEMORY"), value: formatMemoryMB(stat.mem), series: mem, tint: Theme.memLine)
+        HStack(alignment: .top, spacing: Theme.Space.sm) {
+            metricCell(icon: .cpu, label: "CPU", value: formatCPU(stat.cpu), series: cpu, tint: Theme.cpuLine)
+            metricCell(icon: .memory, label: L10n.text("Memory"), value: formatMemoryMB(stat.mem), series: mem, tint: Theme.memLine)
         }
     }
 
-    private func metricCell(eyebrow: String, value: String, series: [Double], tint: Color) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Space.xs) {
-            Text(eyebrow)
-                .font(.system(size: 10, weight: .semibold))
-                .tracking(0.6)
-                .foregroundStyle(Theme.text3)
+    private func metricCell(icon: RIcon, label: String, value: String, series: [Double], tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 4) {
+                Icon(icon, size: 12)
+                Text(label)
+            }
+            .font(.system(size: 11, weight: .medium))
+            .foregroundStyle(Theme.text2)
             Text(value)
-                .font(.title2.weight(.medium))
+                .font(.system(size: 19, weight: .semibold, design: .rounded))
                 .monospacedDigit()
                 .foregroundStyle(Theme.text)
             Sparkline(values: series, tint: tint)
+                .padding(.top, 2)
         }
+        .padding(Theme.Space.sm + 2)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .fill(Theme.surface2)
+        )
     }
 
-    private var actionRow: some View {
-        HStack(spacing: Theme.Space.sm) {
-            Button {
-                onShowWindow(stat.effSlug)
-            } label: {
-                Text(L10n.text("Show Window"))
-            }
-            .buttonStyle(PillButtonStyle(.mint))
-            .accessibilityIdentifier("card-\(stat.effSlug)-showwindow")
+    // MARK: Footer pieces
 
-            Button {
-                onRemote(stat.effSlug)
-            } label: {
-                HStack(spacing: 5) {
-                    if stat.remote {
-                        Circle().fill(Theme.mint).frame(width: 6, height: 6)
-                    }
-                    Text(L10n.text("Remote"))
-                }
-            }
-            .buttonStyle(PillButtonStyle(.neutral))
-            .accessibilityIdentifier("card-\(stat.effSlug)-remote")
-
-            Spacer(minLength: 0)
-
-            Button {
-                onDetails(stat.effSlug)
-            } label: {
-                HStack(spacing: 2) {
-                    Text(L10n.text("Details"))
-                    Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold))
-                }
-                .foregroundStyle(Theme.text2)
-            }
-            .buttonStyle(.plain)
-            .pointerCursor()
-            .accessibilityIdentifier("card-\(stat.effSlug)-details")
+    private func footer<C: View>(@ViewBuilder _ c: () -> C) -> some View {
+        VStack(spacing: Theme.Space.md) {
+            Rectangle().fill(Theme.hairline).frame(height: 1)
+            HStack(spacing: Theme.Space.sm) { c() }
         }
-        .font(.system(size: 12, weight: .medium))
     }
 
-    // MARK: Stopped (filled in Task 6)
+    private var showWindowButton: some View {
+        Button {
+            onShowWindow(stat.effSlug)
+        } label: {
+            Label { Text(L10n.text("Show Window")) } icon: { Icon(.window, size: 13) }
+                .labelStyle(.titleAndIcon)
+        }
+        .buttonStyle(PillButtonStyle(.mint))
+        .accessibilityIdentifier("card-\(stat.isDefault ? "default" : stat.effSlug)-showwindow")
+    }
+
+    private var openButton: some View {
+        Button {
+            onOpen(stat.effSlug)
+        } label: {
+            Label { Text(L10n.text("Open")) } icon: { Icon(.play, size: 13) }
+                .labelStyle(.titleAndIcon)
+        }
+        .buttonStyle(PillButtonStyle(.mint))
+        .accessibilityIdentifier("card-\(stat.isDefault ? "default" : stat.effSlug)-open")
+    }
+
+    private var remoteButton: some View {
+        Button {
+            onRemote(stat.effSlug)
+        } label: {
+            HStack(spacing: 5) {
+                Icon(.remote, size: 13)
+                Text(L10n.text("Remote"))
+                if stat.remote {
+                    Circle().fill(Theme.mint).frame(width: 6, height: 6)
+                }
+            }
+        }
+        .buttonStyle(PillButtonStyle(.neutral))
+        .accessibilityIdentifier("card-\(stat.isDefault ? "default" : stat.effSlug)-remote")
+    }
+
+    private var detailsButton: some View {
+        Button {
+            onDetails(stat.effSlug)
+        } label: {
+            HStack(spacing: 2) {
+                Text(L10n.text("Details"))
+                Icon(.chevronRight, size: 11, weight: 1.3)
+            }
+        }
+        .buttonStyle(LinkButtonStyle())
+        .accessibilityIdentifier("card-\(stat.isDefault ? "default" : stat.effSlug)-details")
+    }
+
+    // MARK: Stopped
 
     private var stoppedContent: some View {
         VStack(alignment: .leading, spacing: Theme.Space.md) {
-            HStack(spacing: Theme.Space.sm) {
-                StatusDot(running: false)
-                Text(L10n.format("Stopped · opened %lld× · last %@", stat.opens, stat.last))
-                    .font(.system(size: 12))
-                    .monospacedDigit()
-                    .foregroundStyle(Theme.text3)
+            VStack(spacing: 0) {
+                factRow(.disk, L10n.text("Disk"), formatDiskMB(stat.disk))
+                Rectangle().fill(Theme.hairline).frame(height: 1).padding(.leading, 30)
+                factRow(.play, L10n.text("Opened"), "\(stat.opens)×")
+                Rectangle().fill(Theme.hairline).frame(height: 1).padding(.leading, 30)
+                factRow(.clock, L10n.text("Last launch"), stat.last.isEmpty ? "—" : stat.last)
             }
-            LabeledContent {
-                Text(formatDiskMB(stat.disk))
-                    .font(.system(size: 12))
-                    .monospacedDigit()
-                    .foregroundStyle(Theme.text2)
-            } label: {
-                Text(L10n.text("Disk"))
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.text3)
-            }
+            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Theme.surface2))
             Sparkline.ghosted(cpu)
-            HStack(spacing: Theme.Space.sm) {
-                Button {
-                    onOpen(stat.effSlug)
-                } label: { Text(L10n.text("Open")) }
-                    .buttonStyle(PillButtonStyle(.mint))
-                    .accessibilityIdentifier("card-\(stat.effSlug)-open")
+            Spacer(minLength: 0)
+            footer {
+                openButton
                 Spacer(minLength: 0)
-                Button {
-                    onDetails(stat.effSlug)
-                } label: {
-                    HStack(spacing: 2) {
-                        Text(L10n.text("Details"))
-                        Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold))
-                    }
-                    .foregroundStyle(Theme.text2)
-                }
-                .buttonStyle(.plain)
-                .pointerCursor()
-                .accessibilityIdentifier("card-\(stat.effSlug)-details")
+                detailsButton
             }
-            .font(.system(size: 12, weight: .medium))
         }
+    }
+
+    private func factRow(_ icon: RIcon, _ label: String, _ value: String) -> some View {
+        HStack(spacing: 6) {
+            Icon(icon, size: 13)
+            Text(label)
+            Spacer(minLength: 0)
+            Text(value)
+                .monospacedDigit()
+                .foregroundStyle(Theme.text)
+                .lineLimit(1)
+        }
+        .font(.system(size: 12))
+        .foregroundStyle(Theme.text2)
+        .padding(.horizontal, Theme.Space.sm + 2)
+        .padding(.vertical, 7)
     }
 
     // MARK: Default
 
     /// The informational leak line under the default card's metrics. Honors the
     /// restricted-default contract (CLAUDE.md §5) — DISPLAY-ONLY from the engine's
-    /// `ptmx`, no restart/clean/Details affordance. Leaking → amber "⚠ N leaked"; calm
-    /// → the read-only note with a muted "· N handles" tail so the count is always
-    /// visible without ever implying an action.
+    /// `ptmx`, no restart/clean/Details affordance.
     @ViewBuilder private var defaultLeakLine: some View {
         if state == .leaking {
-            HStack(spacing: Theme.Space.sm) {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .font(.system(size: 10, weight: .semibold))
+            HStack(spacing: 6) {
+                Icon(.warning, size: 12)
                     .foregroundStyle(Theme.amber)
                 Text(L10n.format("%lld leaked", stat.ptmx))
                     .font(.system(size: 11, weight: .medium))
@@ -314,22 +351,22 @@ public struct ProfileCardView: View {
                     .foregroundStyle(Theme.amber)
                 Text(L10n.text("· read-only, can't restart the default"))
                     .font(.system(size: 11))
-                    .foregroundStyle(Theme.text3)
+                    .foregroundStyle(Theme.text2)
+                    .lineLimit(1)
             }
             .accessibilityIdentifier("card-default-leak")
         } else {
-            HStack(spacing: Theme.Space.sm) {
-                Image(systemName: "lock.fill")
-                    .font(.system(size: 10))
-                    .foregroundStyle(Theme.text3)
+            HStack(spacing: 6) {
+                Icon(.lock, size: 12)
+                    .foregroundStyle(Theme.text2)
                 Text(L10n.text("Read-only · protected"))
                     .font(.system(size: 11))
-                    .foregroundStyle(Theme.text3)
+                    .foregroundStyle(Theme.text2)
                     .layoutPriority(1)
                 Text(L10n.format("· %lld handles", stat.ptmx))
                     .font(.system(size: 11))
                     .monospacedDigit()
-                    .foregroundStyle(Theme.text4)
+                    .foregroundStyle(Theme.text3)
             }
             .accessibilityIdentifier("card-default-leak")
         }
@@ -337,97 +374,39 @@ public struct ProfileCardView: View {
 
     private var defaultContent: some View {
         VStack(alignment: .leading, spacing: Theme.Space.md) {
-            statusLine
             metricRow
             // Structurally no disk / clean tiers / badge / leak-RESTART — the
-            // restricted default contract (CLAUDE.md §5) is unbreakable here. The
-            // line below the metrics is INFORMATIONAL only: it reads the engine's
-            // `ptmx` (a process metric, never the data dir) and surfaces an active
-            // leak in amber, but offers NO restart/clean/Details CTA. It also fills
-            // the handle-gauge slot so the default card matches running cards' height.
+            // restricted default contract (CLAUDE.md §5). The line below is
+            // INFORMATIONAL only (engine `ptmx`, a process metric).
             defaultLeakLine
-            HStack(spacing: Theme.Space.sm) {
-                Button {
-                    onShowWindow(stat.effSlug)
-                } label: { Text(L10n.text("Show Window")) }
-                    .buttonStyle(PillButtonStyle(.mint))
-                    .accessibilityIdentifier("card-default-showwindow")
-                Button {
-                    onRemote(stat.effSlug)
-                } label: {
-                    HStack(spacing: 5) {
-                        if stat.remote { Circle().fill(Theme.mint).frame(width: 6, height: 6) }
-                        Text(L10n.text("Remote"))
-                    }
-                }
-                .buttonStyle(PillButtonStyle(.neutral))
-                .accessibilityIdentifier("card-default-remote")
+            Spacer(minLength: 0)
+            footer {
+                showWindowButton
+                remoteButton
                 Spacer(minLength: 0)
-                Button {
-                    onDetails(stat.effSlug)
-                } label: {
-                    HStack(spacing: 2) {
-                        Text(L10n.text("Details"))
-                        Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold))
-                    }
-                    .foregroundStyle(Theme.text2)
-                }
-                .buttonStyle(.plain)
-                .pointerCursor()
-                .accessibilityIdentifier("card-default-details")
+                detailsButton
             }
-            .font(.system(size: 12, weight: .medium))
         }
     }
 
     // MARK: Default — stopped
 
-    /// The default instance after the user quits it. The engine reports it
-    /// `running:false`; this is the relaunch affordance (the bug fix — the card used
-    /// to stay stuck reading "Running · 0 Procs" with a dead Show Window button).
-    ///
-    /// Honors the SAME restricted default contract as `defaultContent` (CLAUDE.md §5):
-    /// structurally NO clean tiers, NO Details drill-down, NO badge picker, NO disk
-    /// read. Just a stopped status line, the protected note (kept for visual parity
-    /// with the running default), and an Open (→ `opendefault`) + Remote action row.
-    /// No metric row / sparklines — the instance is off. `fillsHeight` equalizes the
-    /// card height in the grid, so this stays deliberately lightweight.
+    /// The default instance after the user quits it: the relaunch affordance. Same
+    /// restricted contract — no clean tiers, no Details, no badge picker, no disk read.
     private var defaultStoppedContent: some View {
         VStack(alignment: .leading, spacing: Theme.Space.md) {
-            HStack(spacing: Theme.Space.sm) {
-                StatusDot(running: false)
-                Text(L10n.text("Stopped · default instance"))
-                    .font(.system(size: 12))
-                    .monospacedDigit()
-                    .foregroundStyle(Theme.text3)
-            }
-            HStack(spacing: Theme.Space.sm) {
-                Image(systemName: "lock.fill")
-                    .font(.system(size: 10))
-                    .foregroundStyle(Theme.text3)
+            HStack(spacing: 6) {
+                Icon(.lock, size: 12)
                 Text(L10n.text("Read-only · default instance is protected"))
                     .font(.system(size: 11))
-                    .foregroundStyle(Theme.text3)
             }
-            HStack(spacing: Theme.Space.sm) {
-                Button {
-                    onOpen(stat.effSlug)
-                } label: { Text(L10n.text("Open")) }
-                    .buttonStyle(PillButtonStyle(.mint))
-                    .accessibilityIdentifier("card-default-open")
-                Button {
-                    onRemote(stat.effSlug)
-                } label: {
-                    HStack(spacing: 5) {
-                        if stat.remote { Circle().fill(Theme.mint).frame(width: 6, height: 6) }
-                        Text(L10n.text("Remote"))
-                    }
-                }
-                .buttonStyle(PillButtonStyle(.neutral))
-                .accessibilityIdentifier("card-default-remote")
+            .foregroundStyle(Theme.text2)
+            Spacer(minLength: 0)
+            footer {
+                openButton
+                remoteButton
                 Spacer(minLength: 0)
             }
-            .font(.system(size: 12, weight: .medium))
         }
     }
 }

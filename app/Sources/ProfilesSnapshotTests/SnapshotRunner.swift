@@ -18,7 +18,8 @@ struct SnapshotCase {
     // different macOS image (the testing strategy's documented risk #1). Real
     // layout/colour regressions are many %; subtle ones are caught by the
     // maintainer's visual QA, which is the authoritative fidelity gate.
-    init<V: View>(_ name: String, size: CGSize, tolerance: Double = 0.01, @ViewBuilder view: () -> V) {
+    init<V: View>(_ name: String, size: CGSize, tolerance: Double = 0.01,
+                  scheme: ColorScheme = .light, @ViewBuilder view: () -> V) {
         self.name = name
         self.size = size
         self.tolerance = tolerance
@@ -29,6 +30,9 @@ struct SnapshotCase {
             view()
                 .frame(width: size.width, height: size.height)
                 .background(Theme.canvas)
+                // Light by default; `-dark` cases pin the dark appearance (every
+                // Theme token is appearance-adaptive, resolved from this).
+                .environment(\.colorScheme, scheme)
         )
     }
 }

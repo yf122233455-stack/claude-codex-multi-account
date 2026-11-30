@@ -35,13 +35,11 @@ public struct LeakBlock: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.sm) {
             HStack(spacing: Theme.Space.xs) {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .font(.system(size: 11, weight: .semibold))
+                Icon(.warning, size: 15)
                     .foregroundStyle(accent)
                 Text(L10n.text("Leaked handles"))
-                    .font(.system(size: 11, weight: .semibold))
-                    .tracking(0.4)
-                    .foregroundStyle(accent)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Theme.text)
             }
 
             Text(L10n.format("%lld leaked terminal handles macOS can't reclaim (a Claude Desktop bug). Restart frees them.", stat.ptmx))
@@ -58,15 +56,15 @@ public struct LeakBlock: View {
 
             restartButton
         }
-        .padding(Theme.Space.md)
+        .padding(Theme.Space.lg)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
-            RoundedRectangle(cornerRadius: Theme.Radius.button, style: .continuous)
-                .fill(accent.opacity(0.08))
+            RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
+                .fill(accent.opacity(0.09))
         )
         .overlay(
-            RoundedRectangle(cornerRadius: Theme.Radius.button, style: .continuous)
-                .strokeBorder(accent.opacity(0.55), lineWidth: 1)
+            RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
+                .strokeBorder(accent.opacity(0.35), lineWidth: 1)
         )
     }
 
@@ -84,19 +82,18 @@ public struct LeakBlock: View {
                 }
             }
         } label: {
-            Text(isArmed ? L10n.text("Confirm Restart") : L10n.text("Restart to Free Handles"))
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(isArmed ? Color.black.opacity(0.85) : accent)
-                .padding(.horizontal, Theme.Space.md)
-                .padding(.vertical, 6)
-                .background(
-                    RoundedRectangle(cornerRadius: Theme.Radius.button, style: .continuous)
-                        .fill(isArmed ? accent : accent.opacity(0.14))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: Theme.Radius.button, style: .continuous)
-                        .strokeBorder(isArmed ? Color.clear : accent.opacity(0.5), lineWidth: 1)
-                )
+            HStack(spacing: 5) {
+                Icon(.restart, size: 13)
+                Text(isArmed ? L10n.text("Confirm Restart") : L10n.text("Restart to Free Handles"))
+            }
+            .font(.system(size: 12, weight: .medium))
+            .foregroundStyle(isArmed ? Color.white : accent)
+            .padding(.horizontal, 11)
+            .padding(.vertical, 5)
+            .background(
+                RoundedRectangle(cornerRadius: Theme.Radius.button, style: .continuous)
+                    .fill(isArmed ? accent : accent.opacity(0.15))
+            )
         }
         .buttonStyle(.plain)
         .pointerCursor()

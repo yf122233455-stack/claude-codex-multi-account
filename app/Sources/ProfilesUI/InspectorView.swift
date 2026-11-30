@@ -80,7 +80,7 @@ public struct InspectorView: View {
             Text(statusText)
                 .font(.system(size: 11))
                 .monospacedDigit()
-                .foregroundStyle(stat.running ? Theme.mint : Theme.text3)
+                .foregroundStyle(stat.running ? Theme.text2 : Theme.text3)
         }
     }
 

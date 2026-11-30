@@ -27,10 +27,7 @@ public struct BadgePicker: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.sm) {
-            Text(L10n.text("BADGE"))
-                .font(.system(size: 10, weight: .semibold))
-                .tracking(0.6)
-                .foregroundStyle(Theme.text3)
+            SectionHeader(L10n.text("Badge"), icon: .user)
 
             HStack(spacing: Theme.Space.md) {
                 ForEach(0..<Theme.badgePalette.count, id: \.self) { i in
@@ -46,12 +43,13 @@ public struct BadgePicker: View {
             onPick(index)
         } label: {
             Circle()
-                .fill(Theme.badgeColor(for: index))
-                .frame(width: 22, height: 22)
+                .fill(Theme.badgeColor(for: index).gradient)
+                .frame(width: 24, height: 24)
+                .overlay(Circle().strokeBorder(Color.white.opacity(0.2), lineWidth: 0.5))
                 .overlay(
                     Circle()
-                        .strokeBorder(isActive ? Theme.text : Color.clear, lineWidth: 2)
-                        .padding(-3)
+                        .strokeBorder(isActive ? Theme.accent : Color.clear, lineWidth: 2)
+                        .padding(-4)
                 )
         }
         .buttonStyle(.plain)

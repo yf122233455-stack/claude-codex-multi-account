@@ -32,16 +32,15 @@ public struct TerminalsTable: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.sm) {
-            Text(L10n.format("TERMINALS · %lld", terminals.count))
-                .font(.system(size: 10, weight: .semibold))
-                .tracking(0.6)
-                .foregroundStyle(Theme.text3)
+            SectionHeader(L10n.text("Terminals"), icon: .terminal, detail: "\(terminals.count)")
 
             if terminals.isEmpty {
                 Text(L10n.text("No terminals open."))
                     .font(.system(size: 12))
-                    .foregroundStyle(Theme.text3)
-                    .padding(.vertical, Theme.Space.xs)
+                    .foregroundStyle(Theme.text2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(Theme.Space.md)
+                    .groupedSurface()
             } else {
                 VStack(spacing: 0) {
                     ForEach(terminals) { term in
@@ -53,14 +52,7 @@ public struct TerminalsTable: View {
                         }
                     }
                 }
-                .background(
-                    RoundedRectangle(cornerRadius: Theme.Radius.button, style: .continuous)
-                        .fill(Theme.surface1)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: Theme.Radius.button, style: .continuous)
-                        .strokeBorder(Theme.hairline, lineWidth: 1)
-                )
+                .groupedSurface()
             }
         }
     }
@@ -85,14 +77,14 @@ private struct TerminalRow: View {
     var body: some View {
         HStack(spacing: Theme.Space.sm) {
             Text(shortDev)
-                .font(.system(size: 11, design: .monospaced))
-                .foregroundStyle(Theme.mint)
+                .font(.system(size: 11, weight: .medium, design: .monospaced))
+                .foregroundStyle(Theme.accent)
                 .lineLimit(1)
                 .frame(width: 64, alignment: .leading)
 
             Text(term.cmd)
                 .font(.system(size: 11, design: .monospaced))
-                .foregroundStyle(Theme.text3)
+                .foregroundStyle(Theme.text2)
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -105,8 +97,8 @@ private struct TerminalRow: View {
 
             closeButton
         }
-        .padding(.horizontal, Theme.Space.sm)
-        .padding(.vertical, 7)
+        .padding(.horizontal, Theme.Space.md)
+        .padding(.vertical, 8)
     }
 
     private var closeButton: some View {
@@ -125,21 +117,8 @@ private struct TerminalRow: View {
             }
         } label: {
             Text(isArmed ? L10n.text("Confirm") : L10n.text("Close"))
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(isArmed ? Color.black.opacity(0.85) : Theme.text2)
-                .padding(.horizontal, Theme.Space.sm)
-                .padding(.vertical, 3)
-                .background(
-                    RoundedRectangle(cornerRadius: Theme.Radius.pill, style: .continuous)
-                        .fill(isArmed ? Theme.coral : Theme.surface3)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: Theme.Radius.pill, style: .continuous)
-                        .strokeBorder(isArmed ? Color.clear : Theme.hairlineLit, lineWidth: 1)
-                )
         }
-        .buttonStyle(.plain)
-        .pointerCursor()
+        .buttonStyle(PillButtonStyle(isArmed ? .destructive : .neutral, compact: true))
         .accessibilityIdentifier("terminal-close-\(term.dev)")
     }
 }

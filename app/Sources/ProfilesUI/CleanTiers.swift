@@ -15,13 +15,13 @@ public struct CleanTiers: View {
         self.onClean = onClean
     }
 
-    private struct Tier { let key: String; let title: String; let desc: String; let hint: String }
+    private struct Tier { let key: String; let title: String; let desc: String; let hint: String; let icon: RIcon }
 
     private let tiers: [Tier] = [
-        Tier(key: "caches", title: "Caches", desc: "Code & render cache", hint: "regenerates on launch"),
-        Tier(key: "gpu",    title: "GPU",    desc: "Shader cache",        hint: "regenerates on launch"),
-        Tier(key: "logs",   title: "Logs",   desc: "Diagnostic logs",     hint: "safe to clear"),
-        Tier(key: "all",    title: "Everything", desc: "All regenerable", hint: "caches · GPU · logs"),
+        Tier(key: "caches", title: "Caches", desc: "Code & render cache", hint: "regenerates on launch", icon: .disk),
+        Tier(key: "gpu",    title: "GPU",    desc: "Shader cache",        hint: "regenerates on launch", icon: .cpu),
+        Tier(key: "logs",   title: "Logs",   desc: "Diagnostic logs",     hint: "safe to clear", icon: .info),
+        Tier(key: "all",    title: "Everything", desc: "All regenerable", hint: "caches · GPU · logs", icon: .broom),
     ]
 
     private let columns = [
@@ -31,10 +31,7 @@ public struct CleanTiers: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.sm) {
-            Text(L10n.text("STORAGE"))
-                .font(.system(size: 10, weight: .semibold))
-                .tracking(0.6)
-                .foregroundStyle(Theme.text3)
+            SectionHeader(L10n.text("Storage"), icon: .disk)
             Text(L10n.format("Using %@ on disk", formatDiskMB(disk)))
                 .font(.system(size: 12))
                 .monospacedDigit()
@@ -53,9 +50,13 @@ public struct CleanTiers: View {
             onClean(tier.key)
         } label: {
             VStack(alignment: .leading, spacing: 3) {
-                Text(L10n.text(tier.title))
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Theme.text)
+                HStack(spacing: 6) {
+                    Icon(tier.icon, size: 14)
+                        .foregroundStyle(Theme.accent)
+                    Text(L10n.text(tier.title))
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Theme.text)
+                }
                 Text(L10n.text(tier.desc))
                     .font(.system(size: 11))
                     .foregroundStyle(Theme.text2)
@@ -66,15 +67,8 @@ public struct CleanTiers: View {
                     .lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(Theme.Space.sm)
-            .background(
-                RoundedRectangle(cornerRadius: Theme.Radius.button, style: .continuous)
-                    .fill(Theme.surface1)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: Theme.Radius.button, style: .continuous)
-                    .strokeBorder(Theme.hairline, lineWidth: 1)
-            )
+            .padding(Theme.Space.md)
+            .groupedSurface(radius: 10)
         }
         .buttonStyle(.plain)
         .pointerCursor()

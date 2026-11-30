@@ -15,19 +15,23 @@ public struct EmptyStateView: View {
     public var body: some View {
         VStack(spacing: Theme.Space.lg) {
             Spacer()
-            Image(systemName: "square.stack.3d.up")
-                .font(.system(size: 44, weight: .light))
-                .foregroundStyle(Theme.text4)
+            Icon(.logo, size: 34)
+                .foregroundStyle(Theme.accent)
+                .frame(width: 72, height: 72)
+                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Theme.accent.opacity(0.12)))
                 .accessibilityHidden(true)
+            Text(L10n.text("No profiles yet"))
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(Theme.text)
             Text(L10n.text("No profiles yet — create one to run a second Claude account."))
                 .font(.system(size: 13))
-                .foregroundStyle(Theme.text3)
+                .foregroundStyle(Theme.text2)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 360)
             Button {
                 onNewProfile()
             } label: {
-                Label(L10n.text("New Profile"), systemImage: "plus")
+                IconLabel(L10n.text("New Profile"), icon: .add, size: 13)
             }
             .buttonStyle(PillButtonStyle(.prominentCoral))
             .accessibilityIdentifier("empty-new-profile")
@@ -56,7 +60,7 @@ public struct LoadingSkeletonView: View {
     public var body: some View {
         VStack(spacing: Theme.Space.lg) {
             // A short KPI-strip placeholder over the card grid placeholders.
-            skeletonBar(height: 70)
+            skeletonBar(height: 64)
             LazyVGrid(columns: columns, alignment: .leading, spacing: Theme.Space.lg) {
                 ForEach(0..<count, id: \.self) { _ in
                     skeletonBar(height: 200)
@@ -100,4 +104,5 @@ public struct LoadingSkeletonView: View {
                     .strokeBorder(Theme.hairline, lineWidth: 1)
             )
     }
+
 }

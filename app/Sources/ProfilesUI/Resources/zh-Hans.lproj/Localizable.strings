@@ -211,3 +211,33 @@
 "Open one Codex account before opening a project folder." = "请先打开一个 Codex 账号，再打开项目文件夹。";
 "Could not open the project folder in Codex." = "无法在 Codex 中打开这个项目文件夹。";
 "Could not restore the saved Codex projects." = "无法恢复已保存的 Codex 项目。";
+
+// v0.9 UI refresh (native look + Reicon icons)
+"Accounts" = "账号";
+"Appearance" = "外观";
+"Automation" = "自动化";
+"Badge" = "图标标记";
+"Dark" = "深色";
+"General" = "通用";
+"Handle pool" = "句柄池";
+"Last launch" = "上次启动";
+"Light" = "浅色";
+"Memory in use" = "内存占用";
+"No profiles yet" = "还没有账号";
+"Opened" = "打开次数";
+"Procs" = "进程";
+"Profile" = "账号";
+"Sign-in" = "登录";
+"Storage" = "存储";
+"Total CPU" = "CPU 总占用";
+"Follow System" = "跟随系统";
+
+// Codex section in the main window
+"ChatGPT desktop accounts" = "ChatGPT 桌面版账号";
+"Default login" = "默认登录";
+"Desktop profiles" = "桌面版账号";
+"Open now" = "正在运行";
+"Separate login" = "独立登录";
+"Show" = "显示";
+"Switch" = "切换";
+"Switching reopens the desktop app. Your local chats and project folders stay available." = "切换会重新打开桌面应用。本地对话和项目文件夹仍然可用。";

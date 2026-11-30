@@ -20,7 +20,7 @@ public struct RemoveProfile: View {
 
     /// Desaturated red — deliberately NOT the brand coral, so destructive never
     /// borrows the accent's affordance.
-    private static let dangerRed = Color(hex: 0xB05242)
+    private static let dangerRed = Color(nsColor: .systemRed)
 
     @Environment(\.snapshotMode) private var snapshotMode
     @State private var expanded = false
@@ -37,18 +37,19 @@ public struct RemoveProfile: View {
             Button {
                 expanded = true
             } label: {
-                Text(L10n.text("Remove Profile…"))
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.text3)
+                HStack(spacing: 5) {
+                    Icon(.trash, size: 13)
+                    Text(L10n.text("Remove Profile…"))
+                }
             }
-            .buttonStyle(.plain)
-            .pointerCursor()
+            .buttonStyle(PillButtonStyle(.destructive))
             .accessibilityIdentifier("inspector-remove-disclose")
         }
     }
 
     private var expandedForm: some View {
         VStack(alignment: .leading, spacing: Theme.Space.sm) {
+            SectionHeader(L10n.text("Remove Profile…"), icon: .trash)
             Text(L10n.text("Type the profile's name to remove it"))
                 .font(.system(size: 12))
                 .foregroundStyle(Theme.text2)
@@ -61,12 +62,12 @@ public struct RemoveProfile: View {
                 } label: {
                     Text(L10n.text("Remove Permanently"))
                         .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(matches ? Color.white.opacity(0.95) : Theme.text4)
-                        .padding(.horizontal, Theme.Space.md)
-                        .padding(.vertical, 6)
+                        .foregroundStyle(matches ? Color.white : Theme.text3)
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 5)
                         .background(
                             RoundedRectangle(cornerRadius: Theme.Radius.button, style: .continuous)
-                                .fill(matches ? Self.dangerRed : Theme.surface2)
+                                .fill(matches ? Self.dangerRed : Theme.surface3)
                         )
                 }
                 .buttonStyle(.plain)
@@ -79,11 +80,8 @@ public struct RemoveProfile: View {
                     typed = ""
                 } label: {
                     Text(L10n.text("Cancel"))
-                        .font(.system(size: 12))
-                        .foregroundStyle(Theme.text3)
                 }
-                .buttonStyle(.plain)
-                .pointerCursor()
+                .buttonStyle(PillButtonStyle(.neutral))
                 .accessibilityIdentifier("inspector-remove-cancel")
             }
 
@@ -92,7 +90,15 @@ public struct RemoveProfile: View {
                 .foregroundStyle(Theme.text3)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.top, Theme.Space.xs)
+        .padding(Theme.Space.lg)
+        .background(
+            RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
+                .fill(Self.dangerRed.opacity(0.06))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
+                .strokeBorder(Self.dangerRed.opacity(0.3), lineWidth: 1)
+        )
     }
 
     /// The name-entry control. In the live app this is an editable `TextField`; in
@@ -115,11 +121,11 @@ public struct RemoveProfile: View {
         .padding(.horizontal, Theme.Space.sm)
         .padding(.vertical, 6)
         .background(
-            RoundedRectangle(cornerRadius: Theme.Radius.button, style: .continuous)
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
                 .fill(Theme.surface1)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: Theme.Radius.button, style: .continuous)
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
                 .strokeBorder(Theme.hairlineLit, lineWidth: 1)
         )
         .accessibilityIdentifier("inspector-remove-field")

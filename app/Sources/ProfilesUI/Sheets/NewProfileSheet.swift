@@ -37,6 +37,8 @@ public struct NewProfileSheet: View {
 
     /// Human-readable color name for the caption, in `Theme.badgePalette` order.
     private static let colorNames = ["blue", "mint", "amber", "purple", "pink", "teal"]
+    /// The engine palette as hex, in the same order (BadgeDisc keys off a hex).
+    private static let paletteHex = BadgePicker.paletteHex
     private var previewColorName: String { Self.colorNames[previewIndex] }
     /// "an" before a vowel-initial color name (amber), "a" otherwise.
     private var previewCaption: String {
@@ -49,16 +51,12 @@ public struct NewProfileSheet: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.lg) {
-            Text(L10n.text("New profile"))
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(Theme.text)
-
-            Text(L10n.text("Each profile is a separate Claude Desktop with its own login. Pick a name — it gets a colored badge so you can tell its Dock icon apart."))
-                .font(.system(size: 12))
-                .foregroundStyle(Theme.text2)
-                .fixedSize(horizontal: false, vertical: true)
+            SheetHeader(L10n.text("New profile"), icon: .add,
+                        subtitle: L10n.text("Each profile is a separate Claude Desktop with its own login. Pick a name — it gets a colored badge so you can tell its Dock icon apart."))
 
             identityRow
+                .padding(Theme.Space.md)
+                .groupedSurface(radius: 10)
 
             if canCreate {
                 Text(previewCaption)
@@ -70,13 +68,11 @@ public struct NewProfileSheet: View {
                     .foregroundStyle(Theme.text3)
             }
 
-            Divider().overlay(Theme.hairline)
-
             buttonRow
         }
         .padding(Theme.Space.xl)
-        .frame(width: 420)
-        .background(Theme.surface1)
+        .frame(width: 440)
+        .background(Theme.canvas)
     }
 
     // MARK: Identity row — live preview disc beside the name field
@@ -91,14 +87,20 @@ public struct NewProfileSheet: View {
     /// The live badge preview. Drawn directly (not via `BadgeDisc`, which keys off a
     /// stored hex) so it reflects the *previewed* palette index as the user types.
     private var previewDisc: some View {
-        RoundedRectangle(cornerRadius: Theme.Radius.disc, style: .continuous)
-            .fill(canCreate ? previewColor : Theme.surface3)
-            .frame(width: 40, height: 40)
-            .overlay {
-                Text(canCreate ? previewInitial : "?")
-                    .font(.system(size: 19, weight: .semibold, design: .rounded))
-                    .foregroundStyle(canCreate ? Color.black.opacity(0.8) : Theme.text3)
+        Group {
+            if canCreate {
+                BadgeDisc(name: trimmed, colorHex: Self.paletteHex[previewIndex], size: 40)
+            } else {
+                RoundedRectangle(cornerRadius: Theme.Radius.disc * 40 / 34, style: .continuous)
+                    .fill(Theme.surface3)
+                    .frame(width: 40, height: 40)
+                    .overlay {
+                        Text("?")
+                            .font(.system(size: 19, weight: .semibold, design: .rounded))
+                            .foregroundStyle(Theme.text3)
+                    }
             }
+        }
             .accessibilityIdentifier("newprofile-preview")
     }
 
@@ -120,15 +122,15 @@ public struct NewProfileSheet: View {
             }
         }
         .padding(.horizontal, Theme.Space.md)
-        .padding(.vertical, 9)
+        .padding(.vertical, 8)
         .background(
-            RoundedRectangle(cornerRadius: Theme.Radius.button, style: .continuous)
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
                 .fill(Theme.surface2)
         )
         .overlay(
-            // Coral focus ring (the project's single accent ring).
-            RoundedRectangle(cornerRadius: Theme.Radius.button, style: .continuous)
-                .strokeBorder(canCreate ? Theme.coral.opacity(0.55) : Theme.hairlineLit, lineWidth: 1)
+            // Accent focus ring once the name is valid.
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .strokeBorder(canCreate ? Theme.accent.opacity(0.6) : Theme.hairlineLit, lineWidth: canCreate ? 1.5 : 1)
         )
         .accessibilityIdentifier("newprofile-field")
     }
@@ -147,7 +149,6 @@ public struct NewProfileSheet: View {
                 .buttonStyle(PillButtonStyle(.prominentCoral))
                 .keyboardShortcut(.defaultAction)
                 .disabled(!canCreate)
-                .opacity(canCreate ? 1 : 0.5)
                 .accessibilityIdentifier("newprofile-create")
         }
     }

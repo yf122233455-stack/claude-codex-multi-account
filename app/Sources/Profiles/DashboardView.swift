@@ -18,6 +18,8 @@ import ProfilesUI
 @MainActor
 struct DashboardView: View {
     let store: StatsStore
+    /// The Codex (ChatGPT desktop) account switcher, shown as its own section.
+    let codexAccounts: CodexAccounts
     @Binding var selection: String?
     /// The detail column's navigation stack. Empty = overview (grid/list); a single
     /// pushed slug = that profile's maximized detail page.
@@ -122,7 +124,15 @@ struct DashboardView: View {
         case .loading:
             LoadingSkeletonView()
         case .empty:
-            EmptyStateView(onNewProfile: onNewProfile)
+            ScrollView {
+                VStack(spacing: Theme.Space.xl) {
+                    EmptyStateView(onNewProfile: onNewProfile)
+                        .frame(height: 300)
+                    codexSection
+                }
+                .padding(Theme.Space.xl)
+            }
+            .background(Theme.canvas)
         case .content:
             liveContent
         }
@@ -136,15 +146,43 @@ struct DashboardView: View {
                              onRemote: onRemote,
                              onShowWindow: showWindow,
                              onOpen: openInstance,
-                             onCardAction: onCardAction)
+                             onCardAction: onCardAction,
+                             codex: codexAccounts.sectionModel,
+                             codexActions: codexActions)
         case .list:
             // A row selection pushes that profile's detail page (matching the grid's
             // Details tap). `selection` → `navPath` is wired in `body`'s onChange.
-            ProfileListView(profiles: store.profiles, selection: $selection,
-                            onShowWindow: showWindow,
-                            onOpen: openInstance,
-                            onCardAction: onCardAction)
+            VStack(spacing: 0) {
+                ProfileListView(profiles: store.profiles, selection: $selection,
+                                onShowWindow: showWindow,
+                                onOpen: openInstance,
+                                onCardAction: onCardAction)
+                codexSection
+                    .padding(.horizontal, Theme.Space.xl)
+                    .padding(.bottom, Theme.Space.xl)
+            }
+            .background(Theme.canvas)
         }
+    }
+
+    // MARK: Codex section
+
+    private var codexSection: some View {
+        CodexSection(model: codexAccounts.sectionModel, actions: codexActions)
+            .onAppear { codexAccounts.refreshProjects() }
+    }
+
+    private var codexActions: CodexSectionActions {
+        let accounts = codexAccounts
+        return CodexSectionActions(
+            open: { id in Task { await accounts.open(tileID: id) } },
+            add: { name in accounts.add(name) },
+            openProject: { path in
+                Task { await accounts.openProjectFolder(URL(fileURLWithPath: path, isDirectory: true)) }
+            },
+            chooseFolder: { Task { await accounts.chooseProjectFolder() } },
+            dismissError: { accounts.errorMessage = nil }
+        )
     }
 
     /// Build the maximized detail page for a pushed slug. Resolves the live stat; a

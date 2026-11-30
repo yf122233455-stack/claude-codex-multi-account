@@ -45,37 +45,38 @@ public struct RemoteSheet: View {
                 connectBody
             }
 
-            Divider().overlay(Theme.hairline)
-
             HStack {
                 // The session is running by the time this modal opens (`remoteinfo`
                 // started/reused it), so a missing error means there's a session to
                 // stop. This is the only "turn Remote OFF" affordance.
                 if info.error == nil {
-                    Button { onStop() } label: { Text(L10n.text("Stop session")) }
-                        .buttonStyle(PillButtonStyle(.neutral))
+                    Button { onStop() } label: {
+                        HStack(spacing: 5) {
+                            Icon(.power, size: 13)
+                            Text(L10n.text("Stop session"))
+                        }
+                    }
+                        .buttonStyle(PillButtonStyle(.destructive))
                         .accessibilityIdentifier("remote-stop")
                 }
                 Spacer(minLength: 0)
                 Button { onClose() } label: { Text(L10n.text("Done")) }
-                    .buttonStyle(PillButtonStyle(.neutral))
+                    .buttonStyle(PillButtonStyle(.prominentCoral))
                     .keyboardShortcut(.cancelAction)
                     .accessibilityIdentifier("remote-done")
             }
         }
         .padding(Theme.Space.xl)
-        .frame(width: 480)
-        .background(Theme.surface1)
+        .frame(width: 500)
+        .background(Theme.canvas)
     }
 
     // MARK: Header (title + live dot)
 
     private var header: some View {
         HStack(spacing: Theme.Space.sm) {
-            Text(L10n.format("Remote access — %@", name))
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(Theme.text)
-                .lineLimit(1)
+            SheetHeader(L10n.format("Remote access — %@", name), icon: .remote, tint: Theme.memLine)
+                .fixedSize(horizontal: true, vertical: false)
             if info.error == nil && info.alreadyRunning {
                 HStack(spacing: 4) {
                     Circle().fill(Theme.mint).frame(width: 6, height: 6)
@@ -83,6 +84,9 @@ public struct RemoteSheet: View {
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(Theme.mint)
                 }
+                .padding(.horizontal, 7)
+                .padding(.vertical, 2)
+                .background(Capsule().fill(Theme.mint.opacity(0.13)))
                 .accessibilityIdentifier("remote-live")
             }
             Spacer(minLength: 0)
@@ -120,9 +124,8 @@ public struct RemoteSheet: View {
     private func commandBlock(label: String, command: String, id: String) -> some View {
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
             Text(label)
-                .font(.system(size: 10, weight: .semibold))
-                .tracking(0.6)
-                .foregroundStyle(Theme.text3)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Theme.text2)
             HStack(alignment: .center, spacing: Theme.Space.sm) {
                 Text(command)
                     .font(.system(size: 11, design: .monospaced))
@@ -130,19 +133,19 @@ public struct RemoteSheet: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Button { onCopy(command) } label: { Text(L10n.text("Copy")) }
-                    .buttonStyle(PillButtonStyle(.neutral))
+                Button { onCopy(command) } label: {
+                    HStack(spacing: 4) {
+                        Icon(.copy, size: 12)
+                        Text(L10n.text("Copy"))
+                    }
+                }
+                    .buttonStyle(PillButtonStyle(.neutral, compact: true))
                     .accessibilityIdentifier(id)
             }
-            .padding(Theme.Space.sm)
-            .background(
-                RoundedRectangle(cornerRadius: Theme.Radius.button, style: .continuous)
-                    .fill(Theme.surface2)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: Theme.Radius.button, style: .continuous)
-                    .strokeBorder(Theme.hairline, lineWidth: 1)
-            )
+            .padding(.leading, Theme.Space.md)
+            .padding(.trailing, Theme.Space.sm)
+            .padding(.vertical, Theme.Space.sm)
+            .groupedSurface(radius: 8)
         }
     }
 
@@ -157,7 +160,8 @@ public struct RemoteSheet: View {
                     .frame(width: 116, height: 116)
                     .padding(Theme.Space.sm)
                     .background(Color.white)
-                    .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.button, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.hairline, lineWidth: 1))
                 Text(L10n.text("Scan to attach"))
                     .font(.system(size: 10))
                     .foregroundStyle(Theme.text3)
@@ -174,15 +178,11 @@ public struct RemoteSheet: View {
                 stepsExpanded.toggle()
             } label: {
                 HStack(spacing: 5) {
-                    Image(systemName: showSteps ? "chevron.down" : "chevron.right")
-                        .font(.system(size: 9, weight: .semibold))
+                    Icon(showSteps ? .chevronDown : .chevronRight, size: 11, weight: 1.3)
                     Text(L10n.text("Show iPad / Tailscale setup"))
                 }
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(Theme.text2)
             }
-            .buttonStyle(.plain)
-            .pointerCursor()
+            .buttonStyle(LinkButtonStyle())
             .accessibilityIdentifier("remote-steps-toggle")
 
             if showSteps {
@@ -200,7 +200,9 @@ public struct RemoteSheet: View {
                         }
                     }
                 }
-                .padding(.leading, Theme.Space.xs)
+                .padding(Theme.Space.md)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .groupedSurface(radius: 10)
             }
         }
     }
@@ -216,8 +218,7 @@ public struct RemoteSheet: View {
 
     private func errorBlock(_ message: String) -> some View {
         HStack(alignment: .top, spacing: Theme.Space.sm) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 12, weight: .semibold))
+            Icon(.warning, size: 14)
                 .foregroundStyle(Theme.amber)
             Text(L10n.text(message))
                 .font(.system(size: 12))
@@ -227,12 +228,12 @@ public struct RemoteSheet: View {
         .padding(Theme.Space.md)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
-            RoundedRectangle(cornerRadius: Theme.Radius.button, style: .continuous)
-                .fill(Theme.amber.opacity(0.08))
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(Theme.amber.opacity(0.09))
         )
         .overlay(
-            RoundedRectangle(cornerRadius: Theme.Radius.button, style: .continuous)
-                .strokeBorder(Theme.amber.opacity(0.5), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(Theme.amber.opacity(0.35), lineWidth: 1)
         )
         .accessibilityIdentifier("remote-error")
     }

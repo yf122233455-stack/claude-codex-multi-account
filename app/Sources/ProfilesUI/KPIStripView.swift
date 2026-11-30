@@ -38,97 +38,76 @@ public struct KPIStripView: View {
 
     public var body: some View {
         HStack(spacing: 0) {
-            memoryCell
+            cell(icon: .memory, tint: Theme.memLine, label: L10n.text("Memory in use"),
+                 value: formatMemoryMB(totalMem)) {
+                (Text(L10n.text("across ")) + Text("\(runningCount)").foregroundColor(Theme.mint)
+                 + Text(L10n.text(" running")))
+            }
             divider
-            countCell(eyebrow: L10n.text("RUNNING"),
-                      value: "\(runningCount)/\(totalCount)",
-                      tint: Theme.text)
+            cell(icon: .activity, tint: Theme.mint, label: L10n.text("Running"),
+                 value: "\(runningCount)/\(totalCount)") { EmptyView() }
             divider
-            countCell(eyebrow: L10n.text("TOTAL CPU"),
-                      value: formatCPU(totalCPU),
-                      tint: Theme.text)
+            cell(icon: .cpu, tint: Theme.cpuLine, label: L10n.text("Total CPU"),
+                 value: formatCPU(totalCPU)) { EmptyView() }
             divider
-            countCell(eyebrow: L10n.text("TERMINALS"),
-                      value: "\(totalTerminals)",
-                      tint: Theme.text)
+            cell(icon: .terminal, tint: Theme.text2, label: L10n.text("Terminals"),
+                 value: "\(totalTerminals)") { EmptyView() }
             divider
-            handleCell
+            cell(icon: .handles, tint: handleBarColor == Theme.text3 ? Theme.text2 : handleBarColor,
+                 label: L10n.text("Handle pool"),
+                 value: "\(worstHandle.used)/\(worstHandle.max)") { handleBar }
         }
         .padding(.vertical, Theme.Space.md)
-        .padding(.horizontal, Theme.Space.lg)
+        .padding(.horizontal, Theme.Space.sm)
         .frame(maxWidth: .infinity)
-        .background(
-            RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
-                .fill(Theme.surface1)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
-                .strokeBorder(Theme.hairline, lineWidth: 1)
-        )
+        .groupedSurface()
     }
 
     private var divider: some View {
         Rectangle()
             .fill(Theme.hairline)
-            .frame(width: 1, height: 40)
-            .padding(.horizontal, Theme.Space.sm)
+            .frame(width: 1, height: 36)
     }
 
-    private func eyebrow(_ s: String) -> some View {
-        Text(s)
-            .font(.system(size: 10, weight: .semibold))
-            .tracking(0.6)
-            .foregroundStyle(Theme.text3)
-    }
-
-    private var memoryCell: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.xs) {
-            eyebrow(L10n.text("MEMORY IN USE"))
-            Text(formatMemoryMB(totalMem))
-                .font(.title2.weight(.medium))
-                .monospacedDigit()
-                .foregroundStyle(Theme.text)
-            // teal micro-bar (always full — it's an identity accent, not a gauge)
-            RoundedRectangle(cornerRadius: 1.5)
-                .fill(Theme.memLine)
-                .frame(width: 48, height: 3)
-            (Text(L10n.text("across ")).foregroundColor(Theme.text3)
-             + Text("\(runningCount)").foregroundColor(Theme.mint)
-             + Text(L10n.text(" running")).foregroundColor(Theme.text3))
-                .font(.system(size: 11))
-                .monospacedDigit()
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func countCell(eyebrow eb: String, value: String, tint: Color) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Space.xs) {
-            eyebrow(eb)
-            Text(value)
-                .font(.title2.weight(.medium))
-                .monospacedDigit()
+    private func cell<Footer: View>(icon: RIcon, tint: Color, label: String, value: String,
+                                    @ViewBuilder footer: () -> Footer) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Icon(icon, size: 15)
                 .foregroundStyle(tint)
+                .frame(width: 28, height: 28)
+                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(tint.opacity(0.13)))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(label)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(Theme.text2)
+                    .lineLimit(1)
+                Text(value)
+                    .font(.system(size: 17, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.text)
+                    .lineLimit(1)
+                footer()
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(Theme.text3)
+                    .monospacedDigit()
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 0)
         }
+        .padding(.horizontal, Theme.Space.md)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var handleCell: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.xs) {
-            eyebrow(L10n.text("HANDLE POOL"))
-            Text("\(worstHandle.used)/\(worstHandle.max)")
-                .font(.title2.weight(.medium))
-                .monospacedDigit()
-                .foregroundStyle(Theme.text)
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Theme.surface3)
-                    Capsule()
-                        .fill(handleBarColor)
-                        .frame(width: Swift.max(geo.size.width * Swift.min(worstHandle.ratio, 1), 2))
-                }
+    private var handleBar: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Theme.surface3)
+                Capsule()
+                    .fill(handleBarColor == Theme.text3 ? Theme.text3 : handleBarColor)
+                    .frame(width: Swift.max(geo.size.width * Swift.min(worstHandle.ratio, 1), 2))
             }
-            .frame(width: 64, height: 3)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(width: 56, height: 3)
+        .padding(.top, 3)
     }
 }

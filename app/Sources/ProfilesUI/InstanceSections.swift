@@ -57,10 +57,9 @@ public struct InstanceSections: View {
     }
 
     private var stoppedBody: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.lg) {
+        VStack(alignment: .leading, spacing: Theme.Space.xl) {
             CleanTiers(disk: stat.disk) { onAction(.clean($0)) }
             BadgePicker(currentHex: stat.color, slug: stat.slug) { onAction(.setBadge($0)) }
-            Divider().overlay(Theme.hairline)
             RemoveProfile(name: stat.name, snapshotExpanded: snapshotRemoveExpanded) {
                 onAction(.remove)
             }

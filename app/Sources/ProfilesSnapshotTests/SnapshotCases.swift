@@ -108,6 +108,45 @@ enum SnapshotCases {
             DashboardContent(profiles: Fixtures.all, cards: cards, selection: "research", scrolls: false)
                 .frame(width: 1080, height: 720)
         })
+        // Codex section — stock install running + two named logins, one being added.
+        let codexModel = CodexSectionModel(tiles: [
+            CodexTile(id: CodexTile.stockID, name: "Current Codex installation", active: true),
+            CodexTile(id: "A", name: "Work", active: false),
+            CodexTile(id: "B", name: "Personal", active: false),
+        ])
+        cases.append(SnapshotCase("codex-section", size: CGSize(width: 1000, height: 220)) {
+            CodexSection(model: codexModel, snapshotNewName: "Client")
+                .padding(Theme.Space.xl)
+        })
+        cases.append(SnapshotCase("codex-section-error", size: CGSize(width: 1000, height: 260), scheme: .dark) {
+            CodexSection(model: CodexSectionModel(tiles: codexModel.tiles,
+                                                  error: "Close extra Codex windows before switching accounts."))
+                .padding(Theme.Space.xl)
+        })
+        cases.append(SnapshotCase("window-full-codex", size: CGSize(width: 1080, height: 1100), tolerance: 0.01) {
+            DashboardContent(profiles: Fixtures.all, cards: cards, selection: nil, scrolls: false,
+                             codex: codexModel)
+                .frame(width: 1080, height: 1100)
+        })
+        cases.append(SnapshotCase("window-full-dark", size: CGSize(width: 1080, height: 720), tolerance: 0.01, scheme: .dark) {
+            DashboardContent(profiles: Fixtures.all, cards: cards, selection: "research", scrolls: false)
+                .frame(width: 1080, height: 720)
+        })
+
+        // Reicon glyph gallery — every icon the app vendors, so a bad path parse or
+        // a regenerated glyph table shows up as a diff.
+        cases.append(SnapshotCase("icons-all", size: CGSize(width: 520, height: 260)) {
+            let columns = Array(repeating: GridItem(.fixed(56), spacing: 8), count: 8)
+            LazyVGrid(columns: columns, spacing: 10) {
+                ForEach(RIcon.allCases, id: \.self) { icon in
+                    VStack(spacing: 3) {
+                        Icon(icon, size: 20).foregroundStyle(Theme.text)
+                        Text(icon.rawValue).font(.system(size: 8)).foregroundStyle(Theme.text2).lineLimit(1)
+                    }
+                }
+            }
+            .padding(Theme.Space.lg)
+        })
 
         // ── Phase 3: Inspector drill-down ──────────────────────────────────────
 
@@ -182,36 +221,50 @@ enum SnapshotCases {
                 state: .leaking, terminals: Fixtures.terminals,
                 onAction: { _ in })
         })
+        cases.append(SnapshotCase("profile-detail-dark", size: CGSize(width: 720, height: 820), tolerance: 0.015, scheme: .dark) {
+            ProfileDetailView(
+                stat: Fixtures.research, cpu: Fixtures.cpuSeriesHot, mem: Fixtures.memSeriesHot,
+                ptmx: Fixtures.ptmxSeriesHot,
+                state: .leaking, terminals: Fixtures.terminals,
+                onAction: { _ in })
+        })
 
         // ── Phase 4: Sheets ────────────────────────────────────────────────────
 
         // Task 2 — New Profile sheet with a fixed typed name. "Marketing" → cksum
         // % 6 == 2 → amber badge with M (the live preview the user sees as they type).
-        cases.append(SnapshotCase("sheet-newprofile", size: CGSize(width: 420, height: 280)) {
+        cases.append(SnapshotCase("sheet-newprofile", size: CGSize(width: 440, height: 300)) {
             NewProfileSheet(snapshotText: "Marketing", onCreate: { _ in }, onCancel: {})
         })
 
         // Task 3 — Settings sheet. A fixture config with each rule on a non-Off
         // option (1 GB / 1 hour / 250) so the stand-in pills read distinctly; the
         // two footgun rules show their amber ⚠ notes.
-        cases.append(SnapshotCase("sheet-settings", size: CGSize(width: 460, height: 530)) {
+        cases.append(SnapshotCase("sheet-settings", size: CGSize(width: 480, height: 720)) {
             SettingsSheet(
                 config: ProfileConfig(autoCleanThresholdMB: 1024, autoCloseIdleMin: 60, autoRestartLeakAt: 250),
+                routing: true,
+                onChange: { _, _ in }, onClose: {})
+        })
+        cases.append(SnapshotCase("sheet-settings-dark", size: CGSize(width: 480, height: 720), scheme: .dark) {
+            SettingsSheet(
+                config: ProfileConfig(autoCleanThresholdMB: 1024, autoCloseIdleMin: 60, autoRestartLeakAt: 250),
+                routing: true,
                 onChange: { _, _ in }, onClose: {})
         })
 
         // Task 4 — Cleanup sheet, resting + Emergency armed (the 2-step confirm state).
-        cases.append(SnapshotCase("sheet-cleanup", size: CGSize(width: 440, height: 420)) {
+        cases.append(SnapshotCase("sheet-cleanup", size: CGSize(width: 460, height: 400)) {
             CleanupSheet(onAction: { _ in }, onClose: {})
         })
-        cases.append(SnapshotCase("sheet-cleanup-armed", size: CGSize(width: 440, height: 420)) {
+        cases.append(SnapshotCase("sheet-cleanup-armed", size: CGSize(width: 460, height: 400)) {
             CleanupSheet(snapshotEmergencyArmed: true, onAction: { _ in }, onClose: {})
         })
 
         // Task 6 — Remote sheet. Fixed RemoteInfo (live session + a fixed Tailscale
         // IP) so the QR of the local attach command renders deterministically; steps
         // expanded so the golden covers the setup list too.
-        cases.append(SnapshotCase("sheet-remote", size: CGSize(width: 480, height: 480)) {
+        cases.append(SnapshotCase("sheet-remote", size: CGSize(width: 500, height: 560)) {
             RemoteSheet(
                 name: "Business",
                 info: RemoteInfo(slug: "business", session: "claude-business", user: "alex",
@@ -231,7 +284,7 @@ enum SnapshotCases {
         // Task 4 — dense List view. The REAL hand-built `ProfileListView` (it renders
         // headlessly now — no native `Table`), so the golden verifies what ships.
         // "research" selected so the coral selection wash shows.
-        cases.append(SnapshotCase("list-view", size: CGSize(width: 760, height: 260), tolerance: 0.01) {
+        cases.append(SnapshotCase("list-view", size: CGSize(width: 760, height: 300), tolerance: 0.01) {
             ProfileListView(profiles: Fixtures.all, selection: .constant("research"))
         })
 

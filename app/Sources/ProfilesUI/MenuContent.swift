@@ -20,9 +20,7 @@ public struct MenuSwitcherRow: View {
 
     public var body: some View {
         HStack(spacing: Theme.Space.sm) {
-            RoundedRectangle(cornerRadius: 4, style: .continuous)
-                .fill(Theme.badgeColor(forHex: stat.color, slug: stat.slug))
-                .frame(width: 12, height: 12)
+            BadgeDisc(stat: stat, size: 16)
             Text(stat.displayName)
                 .font(.system(size: 13))
                 .foregroundStyle(Theme.text)
@@ -51,12 +49,11 @@ public struct MenuContentSnapshot: View {
     /// Alive-first, matching the live menu's `sortProfiles` order.
     private var ordered: [ProfileStat] { sortProfiles(profiles) }
 
-    private func footerRow(_ title: String, systemImage: String) -> some View {
+    private func footerRow(_ title: String, icon: RIcon) -> some View {
         HStack(spacing: Theme.Space.sm) {
-            Image(systemName: systemImage)
-                .font(.system(size: 11))
-                .foregroundStyle(Theme.text3)
-                .frame(width: 12)
+            Icon(icon, size: 14)
+                .foregroundStyle(Theme.text2)
+                .frame(width: 16)
             Text(title)
                 .font(.system(size: 13))
                 .foregroundStyle(Theme.text2)
@@ -70,8 +67,8 @@ public struct MenuContentSnapshot: View {
         VStack(alignment: .leading, spacing: 1) {
             ForEach(ordered) { MenuSwitcherRow(stat: $0) }
             Divider().overlay(Theme.hairline).padding(.vertical, Theme.Space.xs)
-            footerRow(L10n.text("New Profile"), systemImage: "plus")
-            footerRow(L10n.text("Quit"), systemImage: "power")
+            footerRow(L10n.text("New Profile"), icon: .add)
+            footerRow(L10n.text("Quit"), icon: .power)
         }
         .padding(Theme.Space.sm)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

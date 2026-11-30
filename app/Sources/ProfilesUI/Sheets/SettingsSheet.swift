@@ -86,26 +86,29 @@ public struct SettingsSheet: View {
 
     private var rules: [Rule] { [Self.cleanRule, Self.closeRule, Self.restartRule] }
 
+    @AppStorage(AppearanceChoice.defaultsKey) private var appearanceRaw = AppearanceChoice.system.rawValue
+
     public var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.lg) {
-            Text(L10n.text("Settings"))
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(Theme.text)
+            SheetHeader(L10n.text("Settings"), icon: .settings, tint: Color(nsColor: .systemGray))
 
-            languageSection
+            FormGroup(L10n.text("General")) {
+                row(L10n.text("Display Language")) { languageControl }
+                FormDivider()
+                row(L10n.text("Appearance")) { appearanceControl }
+            }
 
-            Text(L10n.text("Automation rules are off by default. They only clear regenerable caches or control an instance. Your data and sign-ins are kept."))
-                .font(.system(size: 12))
-                .foregroundStyle(Theme.text2)
-                .fixedSize(horizontal: false, vertical: true)
-
-            rulesSection
+            FormGroup(L10n.text("Automation"),
+                      footer: L10n.text("Automation rules are off by default. They only clear regenerable caches or control an instance. Your data and sign-ins are kept.")) {
+                ForEach(Array(rules.enumerated()), id: \.offset) { i, rule in
+                    if i > 0 { FormDivider() }
+                    ruleRow(rule)
+                }
+            }
 
             if let routing {
                 routingSection(routing)
             }
-
-            Divider().overlay(Theme.hairline)
 
             HStack {
                 Spacer(minLength: 0)
@@ -116,79 +119,117 @@ public struct SettingsSheet: View {
             }
         }
         .padding(Theme.Space.xl)
-        .frame(width: 460)
-        .background(Theme.surface1)
+        .frame(width: 480)
+        .background(Theme.canvas)
     }
 
-    private var languageSection: some View {
+    private func row<C: View>(_ title: String, @ViewBuilder control: () -> C) -> some View {
         HStack {
-            Text(L10n.text("Display Language"))
-                .font(.system(size: 13, weight: .medium))
+            Text(title)
+                .font(.system(size: 13))
                 .foregroundStyle(Theme.text)
             Spacer(minLength: Theme.Space.md)
-            if snapshotMode {
-                Text(languageSettings.language.optionTitle)
-                    .foregroundStyle(Theme.text2)
-            } else {
-                Picker(L10n.text("Display Language"), selection: $languageSettings.language) {
-                    ForEach(DisplayLanguage.allCases, id: \.self) { language in
-                        Text(language.optionTitle).tag(language)
-                    }
-                }
-                .labelsHidden()
-                .pickerStyle(.menu)
-                .fixedSize()
-                .accessibilityIdentifier("settings-display-language")
-            }
+            control()
         }
-        .padding(Theme.Space.md)
-        .background(Theme.surface2, in: RoundedRectangle(cornerRadius: Theme.Radius.button))
+        .padding(.horizontal, Theme.Space.md)
+        .padding(.vertical, 9)
+    }
+
+    @ViewBuilder private var languageControl: some View {
+        if snapshotMode {
+            PopupStandIn(languageSettings.language.optionTitle)
+        } else {
+            Picker(L10n.text("Display Language"), selection: $languageSettings.language) {
+                ForEach(DisplayLanguage.allCases, id: \.self) { language in
+                    Text(language.optionTitle).tag(language)
+                }
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .fixedSize()
+            .accessibilityIdentifier("settings-display-language")
+        }
+    }
+
+    @ViewBuilder private var appearanceControl: some View {
+        let current = AppearanceChoice(rawValue: appearanceRaw) ?? .system
+        if snapshotMode {
+            PopupStandIn(current.title)
+        } else {
+            Picker(L10n.text("Appearance"), selection: $appearanceRaw) {
+                ForEach(AppearanceChoice.allCases) { choice in
+                    Text(choice.title).tag(choice.rawValue)
+                }
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .fixedSize()
+            .accessibilityIdentifier("settings-appearance")
+        }
     }
 
     // MARK: Sign-in link routing
 
     private func routingSection(_ on: Bool) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Space.sm) {
-            Toggle(isOn: Binding(get: { on }, set: { onRoutingChange($0) })) {
+        FormGroup(L10n.text("Sign-in"),
+                  footer: L10n.text("Makes Claude Profiles the handler for claude:// links and forwards each login to the account you chose, so you never have to close the others. Turn it off to hand the links back to Claude. Links are passed straight through and never stored.")) {
+            HStack {
                 Text(L10n.text("Send sign-in links to the right Claude"))
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.system(size: 13))
                     .foregroundStyle(Theme.text)
+                Spacer(minLength: Theme.Space.md)
+                if snapshotMode {
+                    Capsule()
+                        .fill(on ? Theme.accent : Theme.surface3)
+                        .frame(width: 32, height: 18)
+                        .overlay(alignment: on ? .trailing : .leading) {
+                            Circle().fill(.white).frame(width: 14, height: 14).padding(2)
+                        }
+                } else {
+                    Toggle("", isOn: Binding(get: { on }, set: { onRoutingChange($0) }))
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                        .controlSize(.small)
+                        .accessibilityIdentifier("settings-signin-routing")
+                }
             }
-            .toggleStyle(.switch)
-            .accessibilityIdentifier("settings-signin-routing")
-            Text(L10n.text("Makes Claude Profiles the handler for claude:// links and forwards each login to the account you chose, so you never have to close the others. Turn it off to hand the links back to Claude. Links are passed straight through and never stored."))
-                .font(.system(size: 11))
-                .foregroundStyle(Theme.text2)
-                .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, Theme.Space.md)
+            .padding(.vertical, 9)
         }
-        .padding(Theme.Space.md)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: Theme.Radius.button, style: .continuous)
-                .fill(Theme.surface2)
-        )
     }
 
     // MARK: Rules
 
-    @ViewBuilder private var rulesSection: some View {
-        if snapshotMode {
-            // Static stand-in: native Form/Picker render empty headless.
-            VStack(alignment: .leading, spacing: Theme.Space.lg) {
-                ForEach(Array(rules.enumerated()), id: \.offset) { _, rule in
-                    standInRow(rule)
+    private func ruleRow(_ rule: Rule) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .center) {
+                Text(L10n.text(rule.title))
+                    .font(.system(size: 13))
+                    .foregroundStyle(Theme.text)
+                Spacer(minLength: Theme.Space.md)
+                if snapshotMode {
+                    PopupStandIn(L10n.text(selected(rule).label))
+                } else {
+                    Picker(L10n.text(rule.title), selection: Binding(
+                        get: { selected(rule).value },
+                        set: { onChange(rule.key.rawValue, $0) }
+                    )) {
+                        ForEach(rule.options, id: \.value) { opt in
+                            Text(L10n.text(opt.label)).tag(opt.value)
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .fixedSize()
+                    .accessibilityIdentifier("settings-\(rule.key.rawValue)")
                 }
             }
-        } else {
-            Form {
-                ForEach(Array(rules.enumerated()), id: \.offset) { _, rule in
-                    liveRow(rule)
-                }
+            if let warning = rule.warning {
+                warningNote(warning)
             }
-            .formStyle(.grouped)
-            .scrollContentBackground(.hidden)
-            .frame(height: 240)
         }
+        .padding(.horizontal, Theme.Space.md)
+        .padding(.vertical, 9)
     }
 
     /// The selected option for a rule — exact value match, else "Off" (index 0) so an
@@ -198,81 +239,13 @@ public struct SettingsSheet: View {
         return rule.options.first { $0.value == v } ?? rule.options[0]
     }
 
-    // MARK: Live (native Form + Picker)
-
-    @ViewBuilder private func liveRow(_ rule: Rule) -> some View {
-        Picker(selection: Binding(
-            get: { selected(rule).value },
-            set: { onChange(rule.key.rawValue, $0) }
-        )) {
-            ForEach(rule.options, id: \.value) { opt in
-                Text(L10n.text(opt.label)).tag(opt.value)
-            }
-        } label: {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(L10n.text(rule.title))
-                if let warning = rule.warning {
-                    warningNote(warning)
-                }
-            }
-        }
-        .pickerStyle(.menu)
-        .accessibilityIdentifier("settings-\(rule.key.rawValue)")
-    }
-
-    // MARK: Snapshot stand-in (hand-built; native chrome paints empty headless)
-
-    private func standInRow(_ rule: Rule) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Space.sm) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(L10n.text(rule.title))
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(Theme.text)
-                Spacer(minLength: Theme.Space.md)
-                // The chosen option as a menu-pill (mirrors a closed Picker's look).
-                HStack(spacing: 5) {
-                    Text(L10n.text(selected(rule).label))
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(Theme.text2)
-                    Image(systemName: "chevron.up.chevron.down")
-                        .font(.system(size: 9, weight: .semibold))
-                        .foregroundStyle(Theme.text3)
-                }
-                .padding(.horizontal, Theme.Space.sm)
-                .padding(.vertical, 5)
-                .background(
-                    RoundedRectangle(cornerRadius: Theme.Radius.pill, style: .continuous)
-                        .fill(Theme.surface3)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: Theme.Radius.pill, style: .continuous)
-                        .strokeBorder(Theme.hairlineLit, lineWidth: 1)
-                )
-            }
-            if let warning = rule.warning {
-                warningNote(warning)
-            }
-        }
-        .padding(Theme.Space.md)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: Theme.Radius.button, style: .continuous)
-                .fill(Theme.surface2)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: Theme.Radius.button, style: .continuous)
-                .strokeBorder(Theme.hairline, lineWidth: 1)
-        )
-    }
-
     private func warningNote(_ text: String) -> some View {
         HStack(alignment: .top, spacing: Theme.Space.xs) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 10, weight: .semibold))
+            Icon(.warning, size: 12)
                 .foregroundStyle(Theme.amber)
             Text(L10n.text(text))
                 .font(.system(size: 11))
-                .foregroundStyle(Theme.amber.opacity(0.85))
+                .foregroundStyle(Theme.text2)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }

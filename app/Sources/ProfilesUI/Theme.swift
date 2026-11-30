@@ -1,35 +1,43 @@
 import SwiftUI
+import AppKit
 
-/// Centralized "Calm Instrument" design tokens. The app is always dark; every
-/// color here is an explicit constant (no system semantic colors except where
-/// the spec calls for severity). Spec block is authoritative — see
-/// docs/superpowers/specs/2026-06-22-swiftui-dashboard-design.md.
+/// Centralized design tokens — native macOS. Every surface/text token is an
+/// appearance-adaptive color (light + dark, resolved from the view's color
+/// scheme), so the app follows System Settings › Appearance like a first-party
+/// app. Depth comes from the surface ladder + soft shadows in light mode and
+/// lifted fills + hairlines in dark mode. Status colors are the system ones.
 public enum Theme {
-    // MARK: Surfaces (the depth ladder — depth comes from this + hairlines, never shadows)
-    public static let canvas   = Color(hex: 0x16150F)
-    public static let surface1 = Color(hex: 0x1F1E17)
-    public static let surface2 = Color(hex: 0x262419)
-    public static let surface3 = Color(hex: 0x2E2C1F)
+    // MARK: Surfaces (window → card → inset well → control)
+    public static let canvas   = Color(light: 0xF5F5F7, dark: 0x1E1E20)
+    public static let surface1 = Color(light: 0xFFFFFF, dark: 0x2A2A2D)
+    public static let surface2 = Color(light: 0xF4F4F6, dark: 0x323236)
+    public static let surface3 = Color(light: 0xE9E9EC, dark: 0x3C3C41)
 
-    // MARK: Hairlines (depth lining)
-    public static let hairline    = Color.white.opacity(0.06)
-    public static let hairlineLit = Color.white.opacity(0.11)
+    // MARK: Hairlines
+    public static let hairline    = Color(light: .black, lightAlpha: 0.08, dark: .white, darkAlpha: 0.07)
+    public static let hairlineLit = Color(light: .black, lightAlpha: 0.13, dark: .white, darkAlpha: 0.13)
+    /// Card shadow — present in light mode only (dark mode lifts by fill instead).
+    public static let shadow      = Color(light: .black, lightAlpha: 0.07, dark: .black, darkAlpha: 0.0)
 
-    // MARK: Text ramp
-    public static let text  = Color(hex: 0xF1EFE8)             // 100%
-    public static let text2 = Color(hex: 0xF1EFE8).opacity(0.62)
-    public static let text3 = Color(hex: 0xF1EFE8).opacity(0.40)
-    public static let text4 = Color(hex: 0xF1EFE8).opacity(0.28)
+    // MARK: Text ramp (system label colors)
+    public static let text  = Color(nsColor: .labelColor)
+    public static let text2 = Color(nsColor: .secondaryLabelColor)
+    public static let text3 = Color(nsColor: .tertiaryLabelColor)
+    public static let text4 = Color(nsColor: .quaternaryLabelColor)
 
-    // MARK: Semantic (disciplined)
-    public static let mint  = Color(hex: 0x5DCAA5)   // live/running ONLY
-    public static let coral = Color(hex: 0xD85A30)   // brand + focus ring + critical
-    public static let amber = Color(hex: 0xE0A333)   // warning
+    // MARK: Semantic
+    /// Live / running. (Name kept from the original palette; it's system green now.)
+    public static let mint  = Color(nsColor: .systemGreen)
+    /// Brand accent — Claude's clay. Primary buttons, selection ring, critical.
+    public static let coral = Color(light: 0xC96442, dark: 0xD97757)
+    public static let accent = coral
+    /// Warning (leaks).
+    public static let amber = Color(nsColor: .systemOrange)
 
     // MARK: Metric identity (separate from severity)
-    public static let cpuLine = Color(hex: 0xE08A5E)
-    public static let memLine = Color(hex: 0x4FA8A0)
-    public static let leakHot = Color(hex: 0xF0997B) // leak tail past threshold
+    public static let cpuLine = Color(light: 0xD9703F, dark: 0xE8875A)
+    public static let memLine = Color(light: 0x2F8FD8, dark: 0x5AA9E6)
+    public static let leakHot = Color(nsColor: .systemOrange)
 
     // MARK: Spacing scale (4 · 8 · 12 · 16 · 20 · 24 · 32)
     public enum Space {
@@ -42,13 +50,13 @@ public enum Theme {
         public static let xxxl: CGFloat = 32
     }
 
-    // MARK: Corner radii (pill 6 / button 8 / disc 10 / card 14 / modal 16)
+    // MARK: Corner radii (pill 6 / button 7 / disc 9 / card 12 / modal 14)
     public enum Radius {
         public static let pill: CGFloat = 6
-        public static let button: CGFloat = 8
-        public static let disc: CGFloat = 10
-        public static let card: CGFloat = 14
-        public static let modal: CGFloat = 16
+        public static let button: CGFloat = 7
+        public static let disc: CGFloat = 9
+        public static let card: CGFloat = 12
+        public static let modal: CGFloat = 14
     }
 
     // MARK: Badge palette (matches engine.sh `badge_palette` order exactly)
@@ -85,6 +93,20 @@ public enum Theme {
 }
 
 public extension Color {
+    /// An appearance-adaptive color from two 0xRRGGBB literals.
+    init(light: UInt32, dark: UInt32) {
+        self.init(nsColor: NSColor(name: nil) { ap in
+            NSColor(Color(hex: ap.isDark ? dark : light))
+        })
+    }
+
+    /// An appearance-adaptive color from two base colors + alphas.
+    init(light: NSColor, lightAlpha: CGFloat, dark: NSColor, darkAlpha: CGFloat) {
+        self.init(nsColor: NSColor(name: nil) { ap in
+            ap.isDark ? dark.withAlphaComponent(darkAlpha) : light.withAlphaComponent(lightAlpha)
+        })
+    }
+
     /// Build a Color from a 0xRRGGBB integer literal.
     init(hex: UInt32) {
         let r = Double((hex >> 16) & 0xFF) / 255.0
@@ -103,5 +125,30 @@ public extension Color {
         if s.hasPrefix("#") { s.removeFirst() }
         guard s.count == 6, let v = UInt32(s, radix: 16) else { return nil }
         self.init(hex: v)
+    }
+}
+
+extension NSAppearance {
+    var isDark: Bool { bestMatch(from: [.darkAqua, .aqua]) == .darkAqua }
+}
+
+/// The user's Appearance choice (Settings): follow the system, or force one.
+public enum AppearanceChoice: String, CaseIterable, Identifiable, Sendable {
+    case system, light, dark
+    public static let defaultsKey = "ClaudeProfilesAppearance"
+    public var id: String { rawValue }
+    public var colorScheme: ColorScheme? {
+        switch self {
+        case .system: return nil
+        case .light: return .light
+        case .dark: return .dark
+        }
+    }
+    public var title: String {
+        switch self {
+        case .system: return L10n.text("Follow System")
+        case .light: return L10n.text("Light")
+        case .dark: return L10n.text("Dark")
+        }
     }
 }

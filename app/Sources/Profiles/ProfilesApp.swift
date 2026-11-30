@@ -32,12 +32,16 @@ struct ProfilesApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     /// Whether Claude Profiles is the registered `claude://` handler (the router).
     @State private var routingEnabled = URLRouter.isEnabled()
+    /// Settings › Appearance: follow the system (default), or force light / dark.
+    @AppStorage(AppearanceChoice.defaultsKey) private var appearanceRaw = AppearanceChoice.system.rawValue
+    private var appearance: AppearanceChoice { AppearanceChoice(rawValue: appearanceRaw) ?? .system }
 
     var body: some Scene {
         WindowGroup("Claude Profiles + Codex") {
             // Tile-first: no sidebar. The overview is the card grid or the list;
             // a card's "Details ›" (or a list row) pushes the detail page.
-            DashboardView(store: store, selection: $selection, navPath: $navPath,
+            DashboardView(store: store, codexAccounts: codexAccounts,
+                          selection: $selection, navPath: $navPath,
                           viewMode: $viewMode,
                           onRemote: { slug in presentRemote(slug) },
                           onNewProfile: { activeSheet = .newProfile },
@@ -45,18 +49,19 @@ struct ProfilesApp: App {
                 .navigationTitle(L10n.text("Profiles"))
                 .toolbar {
                     ToolbarItem(placement: .navigation) {
-                        Image(systemName: "square.on.square")
-                            .foregroundStyle(Theme.coral)
+                        Icon(.logo, size: 18)
+                            .foregroundStyle(Theme.accent)
                     }
                     ToolbarItem(placement: .principal) {
                         Picker(L10n.text("View"), selection: $viewMode) {
                             ForEach(ProfileViewMode.allCases) { mode in
-                                Image(systemName: mode.symbol)
+                                Image(nsImage: mode.icon.templateImage(size: 15))
                                     .accessibilityLabel(mode.label)
                                     .tag(mode)
                             }
                         }
                         .pickerStyle(.segmented)
+                        .help(L10n.text("View"))
                         .accessibilityIdentifier("toolbar-viewmode")
                     }
                     ToolbarItemGroup(placement: .primaryAction) {
@@ -66,48 +71,39 @@ struct ProfilesApp: App {
                             Divider()
                             Button(L10n.text("Everything")) { arrange(.both) }
                         } label: {
-                            Label(L10n.text("Stack"), systemImage: "rectangle.split.2x1")
+                            toolbarLabel(L10n.text("Stack"), .stack)
                         }
+                        .help(L10n.text("Stack"))
                         .accessibilityIdentifier("toolbar-stack")
                         .pointerCursor()
 
                         Button { activeSheet = .cleanup } label: {
-                            Label(L10n.text("Cleanup"), systemImage: "trash")
+                            toolbarLabel(L10n.text("Cleanup"), .broom)
                         }
+                        .help(L10n.text("Cleanup"))
                         .accessibilityIdentifier("toolbar-cleanup")
                         .pointerCursor()
 
                         Button { presentSettings() } label: {
-                            Label(L10n.text("Settings"), systemImage: "gearshape")
+                            toolbarLabel(L10n.text("Settings"), .settings)
                         }
+                        .help(L10n.text("Settings"))
                         .keyboardShortcut(",", modifiers: .command)
                         .accessibilityIdentifier("toolbar-settings")
                         .pointerCursor()
 
                         Button { activeSheet = .newProfile } label: {
-                            Label(L10n.text("New Profile"), systemImage: "plus")
+                            toolbarLabel(L10n.text("New Profile"), .add)
                         }
+                        .help(L10n.text("New Profile"))
                         .keyboardShortcut("n", modifiers: .command)
                         .accessibilityIdentifier("toolbar-new-profile")
                         .pointerCursor()
                     }
                 }
-            .safeAreaInset(edge: .top, spacing: 0) {
-                HStack {
-                    Spacer()
-                    Button(action: showCodexAccounts) {
-                        Label(L10n.text("Codex Accounts"), systemImage: "person.crop.circle")
-                    }
-                    .buttonStyle(PillButtonStyle(.prominentCoral))
-                    .accessibilityIdentifier("main-codex-accounts")
-                }
-                .padding(.horizontal, Theme.Space.xl)
-                .padding(.vertical, Theme.Space.sm)
-                .background(Theme.canvas)
-            }
-            .frame(minWidth: 640, maxWidth: .infinity, minHeight: 520, maxHeight: .infinity)
+            .frame(minWidth: 680, maxWidth: .infinity, minHeight: 540, maxHeight: .infinity)
             .background(Theme.canvas)
-            .preferredColorScheme(.dark)
+            .preferredColorScheme(appearance.colorScheme)
             .onAppear {
                 routingEnabled = URLRouter.isEnabled()
                 store.start()
@@ -147,7 +143,7 @@ struct ProfilesApp: App {
 
         Window(L10n.text("Codex Accounts"), id: "codex-accounts") {
             CodexAccountsSheet(accounts: codexAccounts)
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(appearance.colorScheme)
         }
         .windowResizability(.contentSize)
 
@@ -156,7 +152,7 @@ struct ProfilesApp: App {
         // from `store.profiles` each open; tapping a row raises that instance's
         // windows in-process (focus by PID — never the shared bundle id). The
         // template SF Symbol tints to the menu bar automatically.
-        MenuBarExtra("Claude Profiles + Codex", systemImage: "square.on.square") {
+        MenuBarExtra {
             ForEach(sortProfiles(store.profiles)) { stat in
                 Button {
                     focusInstance(stat.effSlug)
@@ -194,7 +190,16 @@ struct ProfilesApp: App {
             Button(L10n.text("Quit")) { NSApplication.shared.terminate(nil) }
                 .keyboardShortcut("q", modifiers: .command)
                 .accessibilityIdentifier("menubar-quit")
+        } label: {
+            Image(nsImage: RIcon.logo.templateImage(size: 17, weight: 1.15))
+                .accessibilityLabel("Claude Profiles + Codex")
         }
+    }
+
+    /// A toolbar item label: Reicon glyph as a template image (so the toolbar tints
+    /// it natively, incl. pressed / disabled states) + the title for "Icon and Text".
+    private func toolbarLabel(_ title: String, _ icon: RIcon) -> some View {
+        Label { Text(title) } icon: { Image(nsImage: icon.templateImage(size: 17)) }
     }
 
     // MARK: Card overflow (Restart / Quit / Force Quit)

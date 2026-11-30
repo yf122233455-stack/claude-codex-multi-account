@@ -31,25 +31,21 @@ public struct CleanupSheet: View {
     }
 
     /// Desaturated red — deliberately NOT the brand coral (matches `RemoveProfile`).
-    private static let dangerRed = Color(hex: 0xB05242)
+    private static let dangerRed = Color(nsColor: .systemRed)
     private var isArmed: Bool { snapshotEmergencyArmed || emergencyArmed }
 
     public var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.lg) {
-            Text(L10n.text("Cleanup"))
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(Theme.text)
+            SheetHeader(L10n.text("Cleanup"), icon: .broom,
+                        subtitle: L10n.text("Bulk maintenance across all profiles. None of these touch your data or sign-ins."),
+                        tint: Theme.memLine)
 
-            Text(L10n.text("Bulk maintenance across all profiles. None of these touch your data or sign-ins."))
-                .font(.system(size: 12))
-                .foregroundStyle(Theme.text2)
-                .fixedSize(horizontal: false, vertical: true)
-
-            quitAllRow
-            cleanAllRow
+            FormGroup {
+                quitAllRow
+                FormDivider()
+                cleanAllRow
+            }
             emergencyRow
-
-            Divider().overlay(Theme.hairline)
 
             HStack {
                 Spacer(minLength: 0)
@@ -60,14 +56,15 @@ public struct CleanupSheet: View {
             }
         }
         .padding(Theme.Space.xl)
-        .frame(width: 440)
-        .background(Theme.surface1)
+        .frame(width: 460)
+        .background(Theme.canvas)
     }
 
     // MARK: Rows
 
     private var quitAllRow: some View {
         actionRow(
+            icon: .power,
             title: L10n.text("Quit All Profiles"),
             sub: L10n.text("Gracefully quits every running profile. The default Claude keeps running."),
             actionLabel: L10n.text("Quit All"),
@@ -78,6 +75,7 @@ public struct CleanupSheet: View {
 
     private var cleanAllRow: some View {
         actionRow(
+            icon: .broom,
             title: L10n.text("Clear Caches on Stopped"),
             sub: L10n.text("Frees disk by clearing regenerable caches on stopped profiles. Running profiles are skipped."),
             actionLabel: L10n.text("Clear Caches"),
@@ -88,17 +86,20 @@ public struct CleanupSheet: View {
 
     /// A generic bordered action row (Quit All / Clear Caches). The Emergency row is
     /// separate because it's 2-step + danger-styled.
-    private func actionRow(title: String, sub: String, actionLabel: String,
+    private func actionRow(icon: RIcon, title: String, sub: String, actionLabel: String,
                            kind: PillButtonStyle.Kind, id: String,
                            perform: @escaping () -> Void) -> some View {
         HStack(alignment: .center, spacing: Theme.Space.md) {
+            Icon(icon, size: 16)
+                .foregroundStyle(Theme.text2)
+                .frame(width: 22)
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(Theme.text)
                 Text(sub)
                     .font(.system(size: 11))
-                    .foregroundStyle(Theme.text3)
+                    .foregroundStyle(Theme.text2)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: Theme.Space.sm)
@@ -108,20 +109,15 @@ public struct CleanupSheet: View {
         }
         .padding(Theme.Space.md)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: Theme.Radius.button, style: .continuous)
-                .fill(Theme.surface2)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: Theme.Radius.button, style: .continuous)
-                .strokeBorder(Theme.hairline, lineWidth: 1)
-        )
     }
 
     // MARK: Emergency Stop (desaturated-red, 2-step arm → confirm)
 
     private var emergencyRow: some View {
         HStack(alignment: .center, spacing: Theme.Space.md) {
+            Icon(.warning, size: 16)
+                .foregroundStyle(Self.dangerRed)
+                .frame(width: 22)
             VStack(alignment: .leading, spacing: 3) {
                 Text(L10n.text("Emergency Stop"))
                     .font(.system(size: 13, weight: .semibold))
@@ -130,7 +126,7 @@ public struct CleanupSheet: View {
                      ? L10n.text("Force-quits ALL Claude instances including the default — unsaved work in any of them is lost.")
                      : L10n.text("Force-quits all profile instances and the default. A last resort when something is wedged."))
                     .font(.system(size: 11))
-                    .foregroundStyle(isArmed ? Self.dangerRed.opacity(0.9) : Theme.text3)
+                    .foregroundStyle(isArmed ? Self.dangerRed : Theme.text2)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: Theme.Space.sm)
@@ -139,12 +135,12 @@ public struct CleanupSheet: View {
         .padding(Theme.Space.md)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
-            RoundedRectangle(cornerRadius: Theme.Radius.button, style: .continuous)
-                .fill(Self.dangerRed.opacity(isArmed ? 0.14 : 0.07))
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(Self.dangerRed.opacity(isArmed ? 0.12 : 0.06))
         )
         .overlay(
-            RoundedRectangle(cornerRadius: Theme.Radius.button, style: .continuous)
-                .strokeBorder(Self.dangerRed.opacity(isArmed ? 0.7 : 0.4), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(Self.dangerRed.opacity(isArmed ? 0.6 : 0.3), lineWidth: 1)
         )
     }
 
@@ -164,16 +160,12 @@ public struct CleanupSheet: View {
         } label: {
             Text(isArmed ? L10n.text("Confirm Stop") : L10n.text("Emergency Stop"))
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(isArmed ? Color.white.opacity(0.95) : Self.dangerRed)
-                .padding(.horizontal, Theme.Space.md)
-                .padding(.vertical, 6)
+                .foregroundStyle(isArmed ? Color.white : Self.dangerRed)
+                .padding(.horizontal, 11)
+                .padding(.vertical, 5)
                 .background(
                     RoundedRectangle(cornerRadius: Theme.Radius.button, style: .continuous)
                         .fill(isArmed ? Self.dangerRed : Self.dangerRed.opacity(0.14))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: Theme.Radius.button, style: .continuous)
-                        .strokeBorder(isArmed ? Color.clear : Self.dangerRed.opacity(0.5), lineWidth: 1)
                 )
         }
         .buttonStyle(.plain)

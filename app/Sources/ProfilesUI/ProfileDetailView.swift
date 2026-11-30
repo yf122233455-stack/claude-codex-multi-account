@@ -87,7 +87,6 @@ public struct ProfileDetailView: View {
         VStack(alignment: .leading, spacing: Theme.Space.xl) {
             header
             actionBar
-            Divider().overlay(Theme.hairline)
             // Metrics are meaningful only while the instance is alive; a stopped
             // profile shows its sections (clean tiers / badge / remove) directly.
             if stat.running || stat.isDefault {
@@ -106,7 +105,7 @@ public struct ProfileDetailView: View {
             Spacer(minLength: 0)
         }
         .padding(Theme.Space.xxl)
-        .frame(maxWidth: 720, alignment: .leading)
+        .frame(maxWidth: 820, alignment: .leading)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -131,10 +130,10 @@ public struct ProfileDetailView: View {
 
     private var header: some View {
         HStack(alignment: .center, spacing: Theme.Space.lg) {
-            BadgeDisc(stat: stat, size: 48)
+            BadgeDisc(stat: stat, size: 52)
             VStack(alignment: .leading, spacing: Theme.Space.xs) {
                 Text(stat.displayName)
-                    .font(.title.weight(.semibold))
+                    .font(.system(size: 24, weight: .bold))
                     .foregroundStyle(Theme.text)
                     .lineLimit(1)
                 statusLine
@@ -149,7 +148,7 @@ public struct ProfileDetailView: View {
             Text(statusText)
                 .font(.system(size: 12))
                 .monospacedDigit()
-                .foregroundStyle(stat.running ? Theme.mint : Theme.text3)
+                .foregroundStyle(stat.running ? Theme.text2 : Theme.text3)
         }
     }
 
@@ -178,19 +177,19 @@ public struct ProfileDetailView: View {
             // dead Show Window. Throttle/Restart/overflow stay running-only: a stopped
             // instance has nothing to throttle, restart, or quit.
             if stat.running {
-                Button { onShowWindow(stat.effSlug) } label: { Text(L10n.text("Show Window")) }
+                Button { onShowWindow(stat.effSlug) } label: { iconTitle(L10n.text("Show Window"), .window) }
                     .buttonStyle(PillButtonStyle(.mint))
                     .accessibilityIdentifier("detail-\(stat.effSlug)-showwindow")
                 remoteButton
-                Button { onAction(.throttle) } label: { Text(L10n.text("Throttle CPU")) }
+                Button { onAction(.throttle) } label: { iconTitle(L10n.text("Throttle CPU"), .throttle) }
                     .buttonStyle(PillButtonStyle(.neutral))
                     .accessibilityIdentifier("detail-\(stat.effSlug)-throttle")
-                Button { onAction(.restart) } label: { Text(L10n.text("Restart")) }
+                Button { onAction(.restart) } label: { iconTitle(L10n.text("Restart"), .restart) }
                     .buttonStyle(PillButtonStyle(.neutral))
                     .accessibilityIdentifier("detail-\(stat.effSlug)-restart")
                 overflowControl
             } else {
-                Button { onOpen(stat.effSlug) } label: { Text(L10n.text("Open")) }
+                Button { onOpen(stat.effSlug) } label: { iconTitle(L10n.text("Open"), .play) }
                     .buttonStyle(PillButtonStyle(.mint))
                     .accessibilityIdentifier("detail-\(stat.effSlug)-open")
                 remoteButton
@@ -204,18 +203,26 @@ public struct ProfileDetailView: View {
     private var remoteButton: some View {
         Button { onRemote(stat.effSlug) } label: {
             HStack(spacing: 5) {
-                if stat.remote { Circle().fill(Theme.mint).frame(width: 6, height: 6) }
+                Icon(.remote, size: 13)
                 Text(L10n.text("Remote"))
+                if stat.remote { Circle().fill(Theme.mint).frame(width: 6, height: 6) }
             }
         }
         .buttonStyle(PillButtonStyle(.neutral))
         .accessibilityIdentifier("detail-\(stat.effSlug)-remote")
     }
 
+    private func iconTitle(_ title: String, _ icon: RIcon) -> some View {
+        HStack(spacing: 5) {
+            Icon(icon, size: 13)
+            Text(title)
+        }
+    }
+
     private var overflowGlyph: some View {
-        Image(systemName: "ellipsis.circle")
-            .font(.system(size: 16))
-            .foregroundStyle(Theme.text3)
+        Icon(.more, size: 18)
+            .foregroundStyle(Theme.text2)
+            .padding(4)
     }
 
     /// Native `Menu` live; a plain glyph under `ImageRenderer` (a `Menu` paints empty
@@ -232,7 +239,9 @@ public struct ProfileDetailView: View {
                 Button(L10n.text("Quit")) { onCardAction(.quit) }
                 Button(L10n.text("Force Quit"), role: .destructive) { onCardAction(.force) }
             } label: {
-                overflowGlyph
+                // AppKit-backed menu labels keep only Text/Image — a Canvas glyph
+                // collapses — so the live menu uses the glyph as a template image.
+                Image(nsImage: RIcon.more.templateImage(size: 18, weight: 1))
             }
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
@@ -249,22 +258,22 @@ public struct ProfileDetailView: View {
     /// (with a dashed ceiling rule). The default instance is read-only, so its handle
     /// verdict is informational only.
     private var heroCharts: some View {
-        HStack(alignment: .top, spacing: Theme.Space.xl) {
-            HeroTrend(eyebrow: "CPU",
+        HStack(alignment: .top, spacing: Theme.Space.md) {
+            HeroTrend(icon: .cpu, eyebrow: "CPU",
                       value: formatCPU(stat.cpu),
                       sub: cpuSub,
                       subTint: Theme.text3,
                       series: cpu,
                       tint: Theme.cpuLine)
                 .accessibilityIdentifier("detail-\(stat.effSlug)-trend-cpu")
-            HeroTrend(eyebrow: L10n.text("MEMORY"),
+            HeroTrend(icon: .memory, eyebrow: L10n.text("Memory"),
                       value: formatMemoryMB(stat.mem),
                       sub: memSub,
                       subTint: Theme.text3,
                       series: mem,
                       tint: Theme.memLine)
                 .accessibilityIdentifier("detail-\(stat.effSlug)-trend-mem")
-            HeroTrend(eyebrow: L10n.text("HANDLE POOL"),
+            HeroTrend(icon: .handles, eyebrow: L10n.text("Handle pool"),
                       value: "\(stat.ptmx) / \(stat.ptmxMax)",
                       sub: leakVerdict.text,
                       subTint: leakVerdict.tint,
@@ -316,29 +325,22 @@ public struct ProfileDetailView: View {
     /// Remote session state (mint live-dot). Disk shows "—" for the default sentinel.
     private var statStrip: some View {
         HStack(spacing: 0) {
-            statCell(eyebrow: L10n.text("PROCS"), value: "\(stat.procs)")
+            statCell(icon: .activity, eyebrow: L10n.text("Procs"), value: "\(stat.procs)")
             statDivider
-            statCell(eyebrow: L10n.text("TERMINALS"), value: "\(stat.ptys)")
+            statCell(icon: .terminal, eyebrow: L10n.text("Terminals"), value: "\(stat.ptys)")
             statDivider
-            statCell(eyebrow: L10n.text("DISK"), value: formatDiskMB(stat.disk))
+            statCell(icon: .disk, eyebrow: L10n.text("Disk"), value: formatDiskMB(stat.disk))
             statDivider
-            statCell(eyebrow: L10n.text("OPENED"), value: "\(stat.opens)×")
+            statCell(icon: .play, eyebrow: L10n.text("Opened"), value: "\(stat.opens)×")
             statDivider
-            statCell(eyebrow: L10n.text("LAST LAUNCH"), value: stat.last.isEmpty ? "—" : stat.last)
+            statCell(icon: .clock, eyebrow: L10n.text("Last launch"), value: stat.last.isEmpty ? "—" : stat.last)
             statDivider
             remoteCell
         }
         .padding(.vertical, Theme.Space.md)
         .padding(.horizontal, Theme.Space.lg)
         .frame(maxWidth: .infinity)
-        .background(
-            RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
-                .fill(Theme.surface1)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
-                .strokeBorder(Theme.hairline, lineWidth: 1)
-        )
+        .groupedSurface()
         .accessibilityIdentifier("detail-\(stat.effSlug)-statstrip")
     }
 
@@ -349,14 +351,22 @@ public struct ProfileDetailView: View {
             .padding(.horizontal, Theme.Space.sm)
     }
 
-    private func statCell(eyebrow: String, value: String) -> some View {
+    private func eyebrowLabel(_ icon: RIcon, _ text: String) -> some View {
+        HStack(spacing: 4) {
+            Icon(icon, size: 12)
+            Text(text).lineLimit(1)
+        }
+        .font(.system(size: 11, weight: .medium))
+        .foregroundStyle(Theme.text2)
+    }
+
+    private func statCell(icon: RIcon, eyebrow: String, value: String) -> some View {
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
-            Text(eyebrow)
-                .font(.system(size: 10, weight: .semibold))
-                .tracking(0.6)
-                .foregroundStyle(Theme.text3)
+            eyebrowLabel(icon, eyebrow)
             Text(value)
-                .font(.system(size: 15, weight: .medium))
+                .font(.system(size: 15, weight: .semibold, design: .rounded))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
                 .monospacedDigit()
                 .foregroundStyle(Theme.text)
         }
@@ -365,19 +375,16 @@ public struct ProfileDetailView: View {
 
     private var remoteCell: some View {
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
-            Text(L10n.text("REMOTE"))
-                .font(.system(size: 10, weight: .semibold))
-                .tracking(0.6)
-                .foregroundStyle(Theme.text3)
+            eyebrowLabel(.remote, L10n.text("Remote"))
             HStack(spacing: 5) {
                 if stat.remote {
                     Circle().fill(Theme.mint).frame(width: 6, height: 6)
                     Text(L10n.text("live"))
-                        .font(.system(size: 15, weight: .medium))
+                        .font(.system(size: 15, weight: .semibold, design: .rounded))
                         .foregroundStyle(Theme.mint)
                 } else {
                     Text(L10n.text("idle"))
-                        .font(.system(size: 15, weight: .medium))
+                        .font(.system(size: 15, weight: .semibold, design: .rounded))
                         .foregroundStyle(Theme.text3)
                 }
             }
@@ -393,6 +400,7 @@ public struct ProfileDetailView: View {
 /// sparklines). Axes/legend hidden, Y pinned. An optional dashed `RuleMark` marks a
 /// ceiling (the handle pool's `ptmxMax`) so a climbing trend reads against its limit.
 private struct HeroTrend: View {
+    let icon: RIcon
     let eyebrow: String
     let value: String
     let sub: String
@@ -412,22 +420,32 @@ private struct HeroTrend: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
-            Text(eyebrow)
-                .font(.system(size: 10, weight: .semibold))
-                .tracking(0.6)
-                .foregroundStyle(Theme.text3)
+            HStack(spacing: 6) {
+                Icon(icon, size: 13)
+                    .foregroundStyle(tint)
+                    .frame(width: 22, height: 22)
+                    .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(tint.opacity(0.13)))
+                Text(eyebrow)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Theme.text2)
+                    .lineLimit(1)
+            }
             Text(value)
-                .font(.title2.monospacedDigit())
+                .font(.system(size: 22, weight: .semibold, design: .rounded))
+                .monospacedDigit()
                 .foregroundStyle(Theme.text)
+                .lineLimit(1)
             chart
-                .frame(height: 56)
+                .frame(height: 60)
             Text(sub)
                 .font(.system(size: 11))
                 .monospacedDigit()
                 .foregroundStyle(subTint)
                 .lineLimit(1)
         }
+        .padding(Theme.Space.md + 2)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .groupedSurface()
     }
 
     private var chart: some View {
@@ -446,7 +464,7 @@ private struct HeroTrend: View {
                     .interpolationMethod(.monotone)
                     .foregroundStyle(
                         .linearGradient(
-                            colors: [tint.opacity(0.30), tint.opacity(0.0)],
+                            colors: [tint.opacity(0.24), tint.opacity(0.0)],
                             startPoint: .top, endPoint: .bottom
                         )
                     )

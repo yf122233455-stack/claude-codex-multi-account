@@ -35,9 +35,10 @@ public struct SignInBanner: View {
 
     public var body: some View {
         HStack(spacing: Theme.Space.md) {
-            Image(systemName: "person.badge.key.fill")
-                .font(.system(size: 16))
+            Icon(.signIn, size: 17)
                 .foregroundStyle(Theme.amber)
+                .frame(width: 30, height: 30)
+                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.amber.opacity(0.15)))
             VStack(alignment: .leading, spacing: 2) {
                 Text(headline)
                     .font(.system(size: 13, weight: .semibold))
@@ -56,12 +57,12 @@ public struct SignInBanner: View {
         }
         .padding(Theme.Space.md)
         .background(
-            RoundedRectangle(cornerRadius: Theme.Radius.button, style: .continuous)
-                .fill(Theme.amber.opacity(0.10))
+            RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
+                .fill(Theme.amber.opacity(0.09))
         )
         .overlay(
-            RoundedRectangle(cornerRadius: Theme.Radius.button, style: .continuous)
-                .strokeBorder(Theme.amber.opacity(0.35), lineWidth: 1)
+            RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
+                .strokeBorder(Theme.amber.opacity(0.3), lineWidth: 1)
         )
         .accessibilityIdentifier("signin-banner")
     }

@@ -20,7 +20,7 @@ public struct Sparkline: View {
 
     /// Stopped-card variant: a faint gray trace with no fill and no live point.
     public static func ghosted(_ values: [Double]) -> Sparkline {
-        Sparkline(values: values, tint: Theme.text.opacity(0.25), filled: false, showPoint: false)
+        Sparkline(values: values, tint: Theme.text3, filled: false, showPoint: false)
     }
 
     private var yMax: Double { max(values.max() ?? 1, 1) }
@@ -38,7 +38,7 @@ public struct Sparkline: View {
                         .interpolationMethod(.monotone)
                         .foregroundStyle(
                             .linearGradient(
-                                colors: [tint.opacity(0.28), tint.opacity(0.0)],
+                                colors: [tint.opacity(0.22), tint.opacity(0.0)],
                                 startPoint: .top, endPoint: .bottom
                             )
                         )

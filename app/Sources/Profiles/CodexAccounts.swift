@@ -55,6 +55,39 @@ final class CodexAccounts {
 
     var existingAccountTitle: String { L10n.text("Current Codex installation") }
 
+    /// Which tile's desktop is running now: an account's UUID string when the
+    /// running app is the instance we launched for it, `CodexTile.stockID` for any
+    /// other running Codex, nil when Codex isn't running.
+    var activeTileID: String? {
+        let running = NSRunningApplication.runningApplications(withBundleIdentifier: Self.bundleID)
+            .filter { !$0.isTerminated }
+        guard let app = running.first else { return nil }
+        if let instance, instance.matches(app) { return instance.accountID.uuidString }
+        return CodexTile.stockID
+    }
+
+    /// The main window's Codex section, built from the current state.
+    var sectionModel: CodexSectionModel {
+        let active = activeTileID
+        let tiles = [CodexTile(id: CodexTile.stockID, name: existingAccountTitle, active: active == CodexTile.stockID)]
+            + accounts.map { CodexTile(id: $0.id.uuidString, name: $0.name, active: active == $0.id.uuidString) }
+        return CodexSectionModel(
+            tiles: tiles,
+            projects: projectFolders.map { CodexProjectItem(path: $0.directory.path, name: $0.name) },
+            switching: switching,
+            error: errorMessage
+        )
+    }
+
+    /// Open / switch to a tile by id (the stock installation or a named account).
+    func open(tileID: String) async {
+        if tileID == CodexTile.stockID {
+            await open(nil)
+        } else if let account = accounts.first(where: { $0.id.uuidString == tileID }) {
+            await open(account)
+        }
+    }
+
     func refreshProjects() {
         projectFolders = storage.projectFolders
     }

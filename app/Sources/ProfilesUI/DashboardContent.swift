@@ -33,6 +33,9 @@ public struct DashboardContent: View {
     let onOpen: (String) -> Void
     /// Lifecycle overflow (Restart / Quit / Force Quit) for a card, keyed by slug.
     let onCardAction: (CardAction, String) -> Void
+    /// The Codex account section under the Claude cards (nil hides it).
+    let codex: CodexSectionModel?
+    let codexActions: CodexSectionActions
 
     /// `scrolls: false` is for snapshots — `ImageRenderer` does not lay out a
     /// `ScrollView`'s content (it renders empty), so the harness renders the bare
@@ -42,7 +45,11 @@ public struct DashboardContent: View {
                 onRemote: @escaping (String) -> Void = { _ in },
                 onShowWindow: @escaping (String) -> Void = { _ in },
                 onOpen: @escaping (String) -> Void = { _ in },
-                onCardAction: @escaping (CardAction, String) -> Void = { _, _ in }) {
+                onCardAction: @escaping (CardAction, String) -> Void = { _, _ in },
+                codex: CodexSectionModel? = nil,
+                codexActions: CodexSectionActions = CodexSectionActions()) {
+        self.codex = codex
+        self.codexActions = codexActions
         self.profiles = profiles
         self.cards = cards
         self.selection = selection
@@ -54,11 +61,23 @@ public struct DashboardContent: View {
         self.onCardAction = onCardAction
     }
 
-    private let columns = [GridItem(.adaptive(minimum: 300, maximum: 380), spacing: Theme.Space.lg)]
+    private let columns = [GridItem(.adaptive(minimum: 300, maximum: 420), spacing: Theme.Space.lg)]
 
     private var grid: some View {
-        VStack(spacing: Theme.Space.lg) {
+        VStack(alignment: .leading, spacing: Theme.Space.lg) {
             KPIStripView(profiles: profiles)
+            HStack(spacing: Theme.Space.sm) {
+                Icon(.logo, size: 15)
+                    .foregroundStyle(Theme.accent)
+                Text("Claude")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Theme.text)
+                Text(L10n.text("Desktop profiles"))
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.text3)
+            }
+            .padding(.top, Theme.Space.xs)
+            .padding(.bottom, -Theme.Space.xs)
             LazyVGrid(columns: columns, alignment: .leading, spacing: Theme.Space.lg) {
                 ForEach(cards) { m in
                     ProfileCardView(stat: m.stat, cpu: m.cpu, mem: m.mem,
@@ -71,6 +90,10 @@ public struct DashboardContent: View {
                         // height — uniform card sizes regardless of variant.
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 }
+            }
+            if let codex {
+                CodexSection(model: codex, actions: codexActions)
+                    .padding(.top, Theme.Space.sm)
             }
             Spacer(minLength: 0)
         }
