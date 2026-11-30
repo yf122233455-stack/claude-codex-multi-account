@@ -50,13 +50,13 @@ flow_first_render() {
 }
 
 # --- Flow 2: the New Profile sheet opens ----------------------------------------
-# Pressing the toolbar's New Profile control should reveal the sheet's name field.
+# Pressing the Claude section header's New Profile button should reveal the sheet's name field.
 flow_new_profile_sheet() {
     printf 'flow: New Profile sheet opens\n'
-    if press "toolbar-new-profile"; then
+    if press "claude-new-profile"; then
         expect_present "newprofile-field" 6
     else
-        fail "could not press toolbar-new-profile"
+        fail "could not press claude-new-profile"
     fi
 }
 

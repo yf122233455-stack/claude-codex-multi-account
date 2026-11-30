@@ -33,13 +33,20 @@ public struct ProfileListView: View {
     let onShowWindow: (String) -> Void
     let onOpen: (String) -> Void
     let onCardAction: (CardAction, String) -> Void
+    /// Codex accounts, listed under the Claude rows (selection = "codex:<id>").
+    let codex: [CodexStat]
+    let onCodexOpen: (String) -> Void
 
     public init(profiles: [ProfileStat], selection: Binding<String?>,
+                codex: [CodexStat] = [],
+                onCodexOpen: @escaping (String) -> Void = { _ in },
                 onShowWindow: @escaping (String) -> Void = { _ in },
                 onOpen: @escaping (String) -> Void = { _ in },
                 onCardAction: @escaping (CardAction, String) -> Void = { _, _ in }) {
         self.profiles = profiles
         self._selection = selection
+        self.codex = codex
+        self.onCodexOpen = onCodexOpen
         self.onShowWindow = onShowWindow
         self.onOpen = onOpen
         self.onCardAction = onCardAction
@@ -138,12 +145,75 @@ public struct ProfileListView: View {
 
     @Environment(\.snapshotMode) private var snapshotMode
 
+    private func groupLabel(_ product: Product) -> some View {
+        HStack(spacing: 6) {
+            Icon(product.icon, size: 11)
+                .foregroundStyle(.white)
+                .frame(width: 18, height: 18)
+                .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(product.tint.gradient))
+            Text(product.title)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Theme.text)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, Theme.Space.lg)
+        .padding(.top, Theme.Space.md)
+        .padding(.bottom, 4)
+    }
+
+    private func codexRow(_ stat: CodexStat) -> some View {
+        let key = "codex:" + stat.id
+        let isSel = selection == key
+        return HStack(spacing: Theme.Space.md) {
+            HStack(spacing: Theme.Space.sm) {
+                StatusDot(running: stat.running, size: 7)
+                BadgeDisc(codex: stat, size: 22)
+                Text(stat.name)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Theme.text)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Text(stat.running ? L10n.text("Running") : L10n.text("Not running"))
+                .font(.system(size: 12))
+                .foregroundStyle(stat.running ? Theme.mint : Theme.text3)
+                .frame(width: Col.status, alignment: .leading)
+            numCell(stat.running ? formatCPU(stat.cpu) : "—", width: Col.cpu)
+            numCell(stat.running ? formatMemoryMB(stat.mem) : "—", width: Col.mem)
+            numCell("—", width: Col.term)
+            numCell("—", width: Col.handles)
+        }
+        .padding(.horizontal, Theme.Space.lg)
+        .padding(.vertical, 9)
+        .background(Rectangle().fill(isSel ? Theme.accent.opacity(0.14) : Color.clear))
+        .contentShape(Rectangle())
+        .onTapGesture { selection = key }
+        .contextMenu {
+            Button(stat.running ? L10n.text("Show Window") : L10n.text("Open")) { onCodexOpen(stat.id) }
+        }
+        .pointerCursor()
+        .accessibilityIdentifier("list-row-codex-\(stat.id)")
+    }
+
+    private var rowDivider: some View {
+        Rectangle().fill(Theme.hairline).frame(height: 1).padding(.leading, Theme.Space.lg + 15 + 22)
+    }
+
     private var rows: some View {
         VStack(spacing: 1) {
+            if !codex.isEmpty { groupLabel(.claude) }
             ForEach(ordered) { stat in
                 row(stat)
                 if stat.id != ordered.last?.id {
-                    Rectangle().fill(Theme.hairline).frame(height: 1).padding(.leading, Theme.Space.lg + 15 + 22)
+                    rowDivider
+                }
+            }
+            if !codex.isEmpty {
+                groupLabel(.codex)
+                ForEach(codex) { c in
+                    codexRow(c)
+                    if c.id != codex.last?.id { rowDivider }
                 }
             }
         }

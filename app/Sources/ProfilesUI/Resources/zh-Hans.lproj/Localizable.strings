@@ -241,3 +241,43 @@
 "Show" = "显示";
 "Switch" = "切换";
 "Switching reopens the desktop app. Your local chats and project folders stay available." = "切换会重新打开桌面应用。本地对话和项目文件夹仍然可用。";
+
+// Codex CLI in Terminal
+"Codex CLI in Terminal" = "在终端中打开 Codex CLI";
+"Home Folder" = "个人文件夹";
+"Choose Folder…" = "选择文件夹…";
+"Open in Terminal" = "在终端中打开";
+"Open the Codex CLI as this account in Terminal" = "用此账号在终端中打开 Codex CLI";
+"Could not open Terminal for the Codex CLI." = "无法打开终端来运行 Codex CLI。";
+"The codex command wasn't found. Install the Codex CLI (npm i -g @openai/codex), then run codex here." = "未找到 codex 命令。请先安装 Codex CLI（npm i -g @openai/codex），然后在这里运行 codex。";
+
+// Unified dashboard (Claude + Codex)
+" · %lld Procs" = " · %lld 个进程";
+"%lld Claude" = "Claude %lld 个";
+"%lld accounts · %lld running" = "%lld 个账号 · %lld 个运行中";
+"Another Codex account is open. Switch to see this account's live CPU and memory." = "当前打开的是另一个 Codex 账号。切换到此账号后即可查看实时 CPU 和内存。";
+"Claude %lld · Codex %lld" = "Claude %lld · Codex %lld";
+"Codex CLI" = "Codex CLI";
+"Default" = "默认";
+"Each account signs in to ChatGPT separately the first time you open it. Chats and project folders are shared between accounts." = "每个账号第一次打开时单独登录 ChatGPT。对话和项目文件夹在各账号之间共享。";
+"How this account works" = "账号说明";
+"Last opened" = "上次打开";
+"Login" = "登录方式";
+"More" = "更多";
+"New Account" = "新增账号";
+"New Codex account" = "新增 Codex 账号";
+"Not running" = "未运行";
+"Open this account to see its live CPU and memory." = "打开此账号后即可查看实时 CPU 和内存。";
+"Overview" = "概览";
+"Running · %lld Procs" = "运行中 · %lld 个进程";
+"This account signs in separately, inside its own folder. Chats and project folders are shared with your other Codex accounts. The CLI button runs codex with this same login." = "此账号在自己的文件夹里单独登录，对话和项目文件夹与其他 Codex 账号共享。CLI 按钮会用同一个登录运行 codex。";
+"This is your normal Codex installation and its usual login. The CLI button runs codex with the same login." = "这是你平时使用的 Codex 及其原有登录。CLI 按钮会用同一个登录运行 codex。";
+"all running apps" = "所有运行中的应用";
+"in Claude profiles" = "Claude 账号中";
+"per-core sum" = "按核心累加";
+"· opened %lld×" = "· 已打开 %lld 次";
+
+// Layout A: fleet bar + compact rows
+"Handle leak: %@" = "句柄泄漏：%@";
+"Stopped · default instance is protected" = "已停止 · 默认实例受保护";
+"last %@" = "上次 %@";

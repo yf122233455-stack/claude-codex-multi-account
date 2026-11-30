@@ -30,6 +30,8 @@ struct DashboardView: View {
     var onRemote: (String) -> Void = { _ in }
     /// Open the New Profile sheet (the empty-state CTA routes here, same as the toolbar).
     var onNewProfile: () -> Void = {}
+    /// Open the New Codex account sheet.
+    var onNewCodexAccount: () -> Void = {}
     /// A card's overflow menu (Restart / Quit / Force Quit), keyed by slug. The scene
     /// owns the verb mapping + the confirmationDialog for the disruptive ones, so this
     /// view stays pure of engine calls (matching Remote).
@@ -60,13 +62,19 @@ struct DashboardView: View {
                 detailContent
             }
                 .navigationDestination(for: String.self) { slug in
-                    profileDetail(for: slug)
+                    if slug.hasPrefix(Self.codexPrefix) {
+                        codexDetail(for: String(slug.dropFirst(Self.codexPrefix.count)))
+                    } else {
+                        profileDetail(for: slug)
+                    }
                 }
         }
         // Inactive-window dim: a subtle whole-pane fade when the window loses key.
         .opacity(appearsActive ? 1 : 0.85)
         .onChange(of: store.profiles) { _, fresh in
             ingest(fresh)
+            // Same 2s cadence for the Codex desktop's tree metrics.
+            Task { await codexAccounts.sample() }
         }
         .onAppear { ingest(store.profiles) }
         // A list-row selection drives the push; clearing it pops to the overview.
@@ -147,6 +155,7 @@ struct DashboardView: View {
                              onShowWindow: showWindow,
                              onOpen: openInstance,
                              onCardAction: onCardAction,
+                             onNewProfile: onNewProfile,
                              codex: codexAccounts.sectionModel,
                              codexActions: codexActions)
         case .list:
@@ -154,12 +163,11 @@ struct DashboardView: View {
             // Details tap). `selection` → `navPath` is wired in `body`'s onChange.
             VStack(spacing: 0) {
                 ProfileListView(profiles: store.profiles, selection: $selection,
+                                codex: codexAccounts.stats,
+                                onCodexOpen: { id in Task { await codexAccounts.open(tileID: id) } },
                                 onShowWindow: showWindow,
                                 onOpen: openInstance,
                                 onCardAction: onCardAction)
-                codexSection
-                    .padding(.horizontal, Theme.Space.xl)
-                    .padding(.bottom, Theme.Space.xl)
             }
             .background(Theme.canvas)
         }
@@ -167,21 +175,44 @@ struct DashboardView: View {
 
     // MARK: Codex section
 
+    static let codexPrefix = "codex:"
+
     private var codexSection: some View {
         CodexSection(model: codexAccounts.sectionModel, actions: codexActions)
             .onAppear { codexAccounts.refreshProjects() }
+    }
+
+    @ViewBuilder private func codexDetail(for id: String) -> some View {
+        let model = codexAccounts.sectionModel
+        if let stat = model.stats.first(where: { $0.id == id }) {
+            CodexDetailView(stat: stat, cpu: model.cpu[id] ?? [], mem: model.mem[id] ?? [],
+                            otherRunning: model.anyRunning && !stat.running,
+                            switching: model.switching, projects: model.projects,
+                            actions: codexActions)
+                .onAppear { codexAccounts.refreshProjects() }
+        } else {
+            Text(L10n.text("Select a profile"))
+                .foregroundStyle(Theme.text3)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Theme.canvas)
+        }
     }
 
     private var codexActions: CodexSectionActions {
         let accounts = codexAccounts
         return CodexSectionActions(
             open: { id in Task { await accounts.open(tileID: id) } },
-            add: { name in accounts.add(name) },
+            details: { id in open(Self.codexPrefix + id) },
+            add: onNewCodexAccount,
             openProject: { path in
                 Task { await accounts.openProjectFolder(URL(fileURLWithPath: path, isDirectory: true)) }
             },
             chooseFolder: { Task { await accounts.chooseProjectFolder() } },
-            dismissError: { accounts.errorMessage = nil }
+            dismissError: { accounts.errorMessage = nil },
+            terminal: { id, path in
+                Task { await accounts.openTerminal(tileID: id, folder: path.map { URL(fileURLWithPath: $0, isDirectory: true) }) }
+            },
+            terminalChooseFolder: { id in Task { await accounts.chooseTerminalFolder(tileID: id) } }
         )
     }
 

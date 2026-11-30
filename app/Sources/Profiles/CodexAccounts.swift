@@ -26,6 +26,19 @@ final class CodexAccounts {
     private static let accountsKey = "CodexAccounts"
     private static let instanceKey = "CodexAccountInstance"
     private static let homeKey = "CodexSharedStateLocation"
+    private static let launchStatsKey = "CodexAccountLaunchStats"
+    private static let historyLen = 60
+
+    /// Local-only launch stats per tile id (the "analytics" CLAUDE.md allows):
+    /// how many times Claude Profiles opened it, and the last day it did.
+    private struct LaunchStat: Codable { var opens: Int; var last: String }
+    private var launchStats: [String: LaunchStat] = [:]
+
+    /// Live tree metrics of the running Codex desktop (sampled each dashboard tick).
+    private(set) var live: (id: String, cpu: Double, mem: Double, procs: Int)?
+    private(set) var cpuHistory: [String: [Double]] = [:]
+    private(set) var memHistory: [String: [Double]] = [:]
+    private var sampling = false
 
     private let defaults: UserDefaults
     private let storage: CodexProfileStorage
@@ -51,37 +64,159 @@ final class CodexAccounts {
         instance = defaults.data(forKey: Self.instanceKey).flatMap {
             try? JSONDecoder().decode(CodexInstance.self, from: $0)
         }
+        launchStats = defaults.data(forKey: Self.launchStatsKey).flatMap {
+            try? JSONDecoder().decode([String: LaunchStat].self, from: $0)
+        } ?? [:]
+    }
+
+    // MARK: Dashboard stats
+
+    /// One row per account (stock first), with live metrics on the running one.
+    var stats: [CodexStat] {
+        let active = activeTileID
+        let ids = [(CodexStat.stockID, existingAccountTitle)] + accounts.map { ($0.id.uuidString, $0.name) }
+        return ids.map { id, name in
+            let l = launchStats[id]
+            let running = active == id
+            let m = (running && live?.id == id) ? live : nil
+            return CodexStat(id: id, name: name, running: running,
+                             cpu: m?.cpu ?? 0, mem: m?.mem ?? 0, procs: m?.procs ?? 0,
+                             opens: l?.opens ?? 0, last: l?.last ?? "")
+        }
+    }
+
+    /// Sample the running Codex desktop's process tree (one `ps`, off the main
+    /// thread) and extend that account's CPU / memory history.
+    func sample() async {
+        guard !sampling else { return }
+        sampling = true
+        defer { sampling = false }
+        guard let id = activeTileID,
+              let app = NSRunningApplication.runningApplications(withBundleIdentifier: Self.bundleID)
+                .first(where: { !$0.isTerminated }) else {
+            live = nil
+            return
+        }
+        let pid = app.processIdentifier
+        let table = await Task.detached { () -> ProcessTable in
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: "/bin/ps")
+            p.arguments = ["-axo", "pid=,ppid=,pcpu=,rss="]
+            let out = Pipe()
+            p.standardOutput = out
+            p.standardError = FileHandle.nullDevice
+            guard (try? p.run()) != nil else { return ProcessTable(rows: []) }
+            let data = out.fileHandleForReading.readDataToEndOfFile()
+            p.waitUntilExit()
+            return ProcessTable.parse(String(decoding: data, as: UTF8.self))
+        }.value
+        let t = table.totals(pid)
+        guard t.procs > 0 else { live = nil; return }
+        live = (id, t.cpu, t.memMB, t.procs)
+        cpuHistory[id, default: []].append(t.cpu)
+        memHistory[id, default: []].append(t.memMB)
+        if cpuHistory[id]!.count > Self.historyLen { cpuHistory[id]!.removeFirst(cpuHistory[id]!.count - Self.historyLen) }
+        if memHistory[id]!.count > Self.historyLen { memHistory[id]!.removeFirst(memHistory[id]!.count - Self.historyLen) }
+    }
+
+    private func recordLaunch(_ id: String) {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        var s = launchStats[id] ?? LaunchStat(opens: 0, last: "")
+        s.opens += 1
+        s.last = f.string(from: Date())
+        launchStats[id] = s
+        defaults.set(try? JSONEncoder().encode(launchStats), forKey: Self.launchStatsKey)
     }
 
     var existingAccountTitle: String { L10n.text("Current Codex installation") }
 
     /// Which tile's desktop is running now: an account's UUID string when the
-    /// running app is the instance we launched for it, `CodexTile.stockID` for any
+    /// running app is the instance we launched for it, `CodexStat.stockID` for any
     /// other running Codex, nil when Codex isn't running.
     var activeTileID: String? {
         let running = NSRunningApplication.runningApplications(withBundleIdentifier: Self.bundleID)
             .filter { !$0.isTerminated }
         guard let app = running.first else { return nil }
         if let instance, instance.matches(app) { return instance.accountID.uuidString }
-        return CodexTile.stockID
+        return CodexStat.stockID
     }
 
     /// The main window's Codex section, built from the current state.
     var sectionModel: CodexSectionModel {
-        let active = activeTileID
-        let tiles = [CodexTile(id: CodexTile.stockID, name: existingAccountTitle, active: active == CodexTile.stockID)]
-            + accounts.map { CodexTile(id: $0.id.uuidString, name: $0.name, active: active == $0.id.uuidString) }
-        return CodexSectionModel(
-            tiles: tiles,
+        CodexSectionModel(
+            stats: stats,
+            cpu: cpuHistory,
+            mem: memHistory,
             projects: projectFolders.map { CodexProjectItem(path: $0.directory.path, name: $0.name) },
             switching: switching,
             error: errorMessage
         )
     }
 
+    // MARK: Codex CLI in Terminal
+
+    /// Open Terminal running the Codex CLI as this account, in `folder` (home when
+    /// nil). A named account gets its own CODEX_HOME — the same one its desktop app
+    /// uses, so the CLI shares that login and the shared chat history. Only paths
+    /// are exported; the login itself stays inside that CODEX_HOME.
+    func openTerminal(tileID: String, folder: URL?) async {
+        errorMessage = nil
+        let name: String
+        var env: [CodexTerminalScript.Variable] = []
+        if tileID == CodexStat.stockID {
+            name = existingAccountTitle
+            env.append(.init("CODEX_HOME", storage.sharedHome.path))
+        } else if let account = accounts.first(where: { $0.id.uuidString == tileID }) {
+            name = account.name
+            do {
+                try storage.prepare(account.id)
+            } catch {
+                errorMessage = L10n.text("Could not prepare shared Codex chats. Check the profile folder and try again.")
+                return
+            }
+            env.append(.init("CODEX_HOME", storage.profileHome(account.id).path))
+            env.append(.init("CODEX_SQLITE_HOME", storage.sqliteHome.path))
+        } else {
+            return
+        }
+        let directory = folder ?? FileManager.default.homeDirectoryForCurrentUser
+        let text = CodexTerminalScript.make(
+            title: "Codex — \(name)",
+            directory: directory.path,
+            environment: env,
+            missingMessage: L10n.text("The codex command wasn't found. Install the Codex CLI (npm i -g @openai/codex), then run codex here.")
+        )
+        let script = FileManager.default.temporaryDirectory
+            .appendingPathComponent(CodexTerminalScript.fileName(for: name))
+        do {
+            try Data(text.utf8).write(to: script, options: .atomic)
+            try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: script.path)
+            let terminal = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Terminal")
+                ?? URL(fileURLWithPath: "/System/Applications/Utilities/Terminal.app")
+            _ = try await NSWorkspace.shared.open([script], withApplicationAt: terminal,
+                                                  configuration: NSWorkspace.OpenConfiguration())
+        } catch {
+            try? FileManager.default.removeItem(at: script)
+            errorMessage = L10n.text("Could not open Terminal for the Codex CLI.")
+        }
+    }
+
+    /// Ask for a folder, then open the Codex CLI there.
+    func chooseTerminalFolder(tileID: String) async {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.prompt = L10n.text("Open in Terminal")
+        if await panel.begin() == .OK, let folder = panel.url {
+            await openTerminal(tileID: tileID, folder: folder)
+        }
+    }
+
     /// Open / switch to a tile by id (the stock installation or a named account).
     func open(tileID: String) async {
-        if tileID == CodexTile.stockID {
+        if tileID == CodexStat.stockID {
             await open(nil)
         } else if let account = accounts.first(where: { $0.id.uuidString == tileID }) {
             await open(account)
@@ -223,6 +358,7 @@ final class CodexAccounts {
         }
         do {
             let app = try await NSWorkspace.shared.openApplication(at: desktop, configuration: config)
+            recordLaunch(account?.id.uuidString ?? CodexStat.stockID)
             instance = account.flatMap { selected in
                 app.launchDate.map { CodexInstance(pid: app.processIdentifier, launchedAt: $0, accountID: selected.id, sqliteLocation: sqlitePath) }
             }

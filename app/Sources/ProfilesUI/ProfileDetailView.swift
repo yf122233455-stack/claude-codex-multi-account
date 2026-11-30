@@ -105,7 +105,7 @@ public struct ProfileDetailView: View {
             Spacer(minLength: 0)
         }
         .padding(Theme.Space.xxl)
-        .frame(maxWidth: 820, alignment: .leading)
+        .frame(maxWidth: 900, alignment: .leading)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -219,36 +219,20 @@ public struct ProfileDetailView: View {
         }
     }
 
-    private var overflowGlyph: some View {
-        Icon(.more, size: 18)
-            .foregroundStyle(Theme.text2)
-            .padding(4)
-    }
-
-    /// Native `Menu` live; a plain glyph under `ImageRenderer` (a `Menu` paints empty
-    /// headless, so snapshotMode keeps the deterministic glyph — same pattern as the
-    /// card's overflow, goldens stay clean).
-    @ViewBuilder private var overflowControl: some View {
-        if snapshotMode {
-            overflowGlyph
-                .accessibilityIdentifier("detail-\(stat.effSlug)-overflow")
-        } else {
-            Menu {
-                Button(L10n.text("Sign in with this account")) { onCardAction(.signIn) }
-                Divider()
-                Button(L10n.text("Quit")) { onCardAction(.quit) }
-                Button(L10n.text("Force Quit"), role: .destructive) { onCardAction(.force) }
-            } label: {
-                // AppKit-backed menu labels keep only Text/Image — a Canvas glyph
-                // collapses — so the live menu uses the glyph as a template image.
-                Image(nsImage: RIcon.more.templateImage(size: 18, weight: 1))
-            }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .pointerCursor()
-            .accessibilityIdentifier("detail-\(stat.effSlug)-overflow")
+    private var overflowControl: some View {
+        Button {
+            PopupMenu.show([
+                .action(L10n.text("Sign in with this account")) { onCardAction(.signIn) },
+                .separator,
+                .action(L10n.text("Quit")) { onCardAction(.quit) },
+                .action(L10n.text("Force Quit"), destructive: true) { onCardAction(.force) },
+            ])
+        } label: {
+            Icon(.more, size: 18)
         }
+        .buttonStyle(IconButtonStyle())
+        .help(L10n.text("More"))
+        .accessibilityIdentifier("detail-\(stat.effSlug)-overflow")
     }
 
     // MARK: Hero trend charts (CPU · Memory · Handle pool)
@@ -258,7 +242,7 @@ public struct ProfileDetailView: View {
     /// (with a dashed ceiling rule). The default instance is read-only, so its handle
     /// verdict is informational only.
     private var heroCharts: some View {
-        HStack(alignment: .top, spacing: Theme.Space.md) {
+        AdaptiveRow(minItemWidth: 210) {
             HeroTrend(icon: .cpu, eyebrow: "CPU",
                       value: formatCPU(stat.cpu),
                       sub: cpuSub,
@@ -324,17 +308,14 @@ public struct ProfileDetailView: View {
     /// process/terminal counts, on-disk size, lifetime opens, last launch, and the
     /// Remote session state (mint live-dot). Disk shows "—" for the default sentinel.
     private var statStrip: some View {
-        HStack(spacing: 0) {
+        // Adaptive grid instead of a fixed row: reflows on narrow windows.
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 116), spacing: Theme.Space.md)],
+                  alignment: .leading, spacing: Theme.Space.md) {
             statCell(icon: .activity, eyebrow: L10n.text("Procs"), value: "\(stat.procs)")
-            statDivider
             statCell(icon: .terminal, eyebrow: L10n.text("Terminals"), value: "\(stat.ptys)")
-            statDivider
             statCell(icon: .disk, eyebrow: L10n.text("Disk"), value: formatDiskMB(stat.disk))
-            statDivider
             statCell(icon: .play, eyebrow: L10n.text("Opened"), value: "\(stat.opens)×")
-            statDivider
             statCell(icon: .clock, eyebrow: L10n.text("Last launch"), value: stat.last.isEmpty ? "—" : stat.last)
-            statDivider
             remoteCell
         }
         .padding(.vertical, Theme.Space.md)
@@ -342,13 +323,6 @@ public struct ProfileDetailView: View {
         .frame(maxWidth: .infinity)
         .groupedSurface()
         .accessibilityIdentifier("detail-\(stat.effSlug)-statstrip")
-    }
-
-    private var statDivider: some View {
-        Rectangle()
-            .fill(Theme.hairline)
-            .frame(width: 1, height: 32)
-            .padding(.horizontal, Theme.Space.sm)
     }
 
     private func eyebrowLabel(_ icon: RIcon, _ text: String) -> some View {
@@ -393,93 +367,3 @@ public struct ProfileDetailView: View {
     }
 }
 
-// MARK: - HeroTrend
-
-/// One detail-page hero trend chart: an eyebrow, a big monospaced value, a sub-line,
-/// and a ~56pt `LineMark` + `AreaMark` + live `PointMark` (taller than the card
-/// sparklines). Axes/legend hidden, Y pinned. An optional dashed `RuleMark` marks a
-/// ceiling (the handle pool's `ptmxMax`) so a climbing trend reads against its limit.
-private struct HeroTrend: View {
-    let icon: RIcon
-    let eyebrow: String
-    let value: String
-    let sub: String
-    let subTint: Color
-    let series: [Double]
-    let tint: Color
-    /// Optional dashed ceiling line (e.g. the ptmx max). The Y domain expands to
-    /// include it so the rule is always visible above the trend.
-    var ceiling: Double? = nil
-
-    /// Pin Y to 0…max(series, ceiling) so per-core CPU >100% never flattens and the
-    /// ceiling rule stays on-chart.
-    private var yMax: Double {
-        let s = series.max() ?? 1
-        return Swift.max(s, ceiling ?? 0, 1)
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.xs) {
-            HStack(spacing: 6) {
-                Icon(icon, size: 13)
-                    .foregroundStyle(tint)
-                    .frame(width: 22, height: 22)
-                    .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(tint.opacity(0.13)))
-                Text(eyebrow)
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(Theme.text2)
-                    .lineLimit(1)
-            }
-            Text(value)
-                .font(.system(size: 22, weight: .semibold, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(Theme.text)
-                .lineLimit(1)
-            chart
-                .frame(height: 60)
-            Text(sub)
-                .font(.system(size: 11))
-                .monospacedDigit()
-                .foregroundStyle(subTint)
-                .lineLimit(1)
-        }
-        .padding(Theme.Space.md + 2)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .groupedSurface()
-    }
-
-    private var chart: some View {
-        Chart {
-            if let ceiling {
-                RuleMark(y: .value("ceiling", ceiling))
-                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
-                    .foregroundStyle(Theme.text4)
-            }
-            ForEach(Array(series.enumerated()), id: \.offset) { i, v in
-                LineMark(x: .value("i", i), y: .value("v", v))
-                    .interpolationMethod(.monotone)
-                    .lineStyle(StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
-                    .foregroundStyle(tint)
-                AreaMark(x: .value("i", i), y: .value("v", v))
-                    .interpolationMethod(.monotone)
-                    .foregroundStyle(
-                        .linearGradient(
-                            colors: [tint.opacity(0.24), tint.opacity(0.0)],
-                            startPoint: .top, endPoint: .bottom
-                        )
-                    )
-            }
-            if let last = series.indices.last {
-                PointMark(x: .value("i", last), y: .value("v", series[last]))
-                    .symbol(.circle)
-                    .symbolSize(32)
-                    .foregroundStyle(tint)
-            }
-        }
-        .chartYScale(domain: 0...yMax)
-        .chartXAxis(.hidden)
-        .chartYAxis(.hidden)
-        .chartLegend(.hidden)
-        .accessibilityHidden(true)
-    }
-}

@@ -45,6 +45,7 @@ struct ProfilesApp: App {
                           viewMode: $viewMode,
                           onRemote: { slug in presentRemote(slug) },
                           onNewProfile: { activeSheet = .newProfile },
+                          onNewCodexAccount: { activeSheet = .newCodexAccount },
                           onCardAction: { action, slug in handleCardAction(action, slug) })
                 .navigationTitle(L10n.text("Profiles"))
                 .toolbar {
@@ -92,16 +93,10 @@ struct ProfilesApp: App {
                         .accessibilityIdentifier("toolbar-settings")
                         .pointerCursor()
 
-                        Button { activeSheet = .newProfile } label: {
-                            toolbarLabel(L10n.text("New Profile"), .add)
-                        }
-                        .help(L10n.text("New Profile"))
-                        .keyboardShortcut("n", modifiers: .command)
-                        .accessibilityIdentifier("toolbar-new-profile")
-                        .pointerCursor()
                     }
                 }
-            .frame(minWidth: 680, maxWidth: .infinity, minHeight: 540, maxHeight: .infinity)
+            .frame(minWidth: 620, idealWidth: 1120, maxWidth: .infinity,
+                   minHeight: 520, idealHeight: 780, maxHeight: .infinity)
             .background(Theme.canvas)
             .preferredColorScheme(appearance.colorScheme)
             .onAppear {
@@ -136,6 +131,13 @@ struct ProfilesApp: App {
         // Min size follows the content's minimum, freely resizable above it.
         .windowResizability(.contentMinSize)
         .commands {
+            // "New" lives in each section header now; the menu keeps the shortcuts.
+            CommandGroup(replacing: .newItem) {
+                Button(L10n.text("New Profile")) { activeSheet = .newProfile }
+                    .keyboardShortcut("n", modifiers: .command)
+                Button(L10n.text("New Codex account")) { activeSheet = .newCodexAccount }
+                    .keyboardShortcut("n", modifiers: [.command, .shift])
+            }
             CommandMenu("Codex") {
                 Button(L10n.text("Manage Codex Accounts…"), action: showCodexAccounts)
             }
@@ -377,6 +379,19 @@ struct ProfilesApp: App {
                 },
                 onCancel: { activeSheet = nil }
             )
+        case .newCodexAccount:
+            NewCodexAccountSheet(
+                onCreate: { name in
+                    if codexAccounts.add(name) {
+                        activeSheet = nil
+                        return nil
+                    }
+                    let message = codexAccounts.errorMessage
+                    codexAccounts.errorMessage = nil
+                    return message ?? L10n.text("Enter a unique account name.")
+                },
+                onCancel: { activeSheet = nil }
+            )
         case .settings:
             SettingsSheet(
                 config: store.config,
@@ -507,6 +522,7 @@ struct PendingCardAction: Identifiable {
 /// `.sheet(item:)` directly.
 enum DashboardSheet: Identifiable {
     case newProfile
+    case newCodexAccount
     case settings
     case cleanup
     case remote(String)   // the slug whose Remote sheet is open
@@ -514,6 +530,7 @@ enum DashboardSheet: Identifiable {
     var id: String {
         switch self {
         case .newProfile: return "newProfile"
+        case .newCodexAccount: return "newCodexAccount"
         case .settings: return "settings"
         case .cleanup: return "cleanup"
         case .remote(let slug): return "remote-\(slug)"

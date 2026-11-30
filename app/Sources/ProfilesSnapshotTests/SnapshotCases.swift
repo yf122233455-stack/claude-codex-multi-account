@@ -81,7 +81,7 @@ enum SnapshotCases {
         })
 
         // Task 7 — KPI instrument strip
-        cases.append(SnapshotCase("kpi-strip", size: CGSize(width: 820, height: 110)) {
+        cases.append(SnapshotCase("kpi-strip", size: CGSize(width: 1080, height: 110)) {
             KPIStripView(profiles: Fixtures.all)
                 .padding(Theme.Space.lg)
         })
@@ -104,33 +104,72 @@ enum SnapshotCases {
             CardModel(stat: Fixtures.clientX, cpu: Fixtures.cpuSeries,
                       mem: Fixtures.memSeries, state: .calm),
         ]
-        cases.append(SnapshotCase("window-full", size: CGSize(width: 1080, height: 720), tolerance: 0.01) {
+        cases.append(SnapshotCase("window-full", size: CGSize(width: 1080, height: 860), tolerance: 0.01) {
             DashboardContent(profiles: Fixtures.all, cards: cards, selection: "research", scrolls: false)
-                .frame(width: 1080, height: 720)
+                .frame(width: 1080, height: 860)
         })
-        // Codex section — stock install running + two named logins, one being added.
-        let codexModel = CodexSectionModel(tiles: [
-            CodexTile(id: CodexTile.stockID, name: "Current Codex installation", active: true),
-            CodexTile(id: "A", name: "Work", active: false),
-            CodexTile(id: "B", name: "Personal", active: false),
-        ])
-        cases.append(SnapshotCase("codex-section", size: CGSize(width: 1000, height: 220)) {
-            CodexSection(model: codexModel, snapshotNewName: "Client")
-                .padding(Theme.Space.xl)
+        // Codex — stock install running (with live metrics), two named logins.
+        let codexStats = [
+            CodexStat(id: CodexStat.stockID, name: "Current Codex installation", running: true,
+                      cpu: 31.5, mem: 860, procs: 9, opens: 41, last: "2026-06-21"),
+            CodexStat(id: "A", name: "Work", running: false, opens: 17, last: "2026-06-20"),
+            CodexStat(id: "B", name: "Personal", running: false, opens: 3, last: "2026-06-11"),
+        ]
+        let codexModel = CodexSectionModel(stats: codexStats,
+                                           cpu: [CodexStat.stockID: Fixtures.cpuSeries.map { $0 * 0.7 }],
+                                           mem: [CodexStat.stockID: Fixtures.memSeries.map { $0 * 0.4 }])
+        cases.append(SnapshotCase("codex-section", size: CGSize(width: 1080, height: 440)) {
+            CodexSection(model: codexModel)
+                .padding(Theme.Space.xxl)
         })
-        cases.append(SnapshotCase("codex-section-error", size: CGSize(width: 1000, height: 260), scheme: .dark) {
-            CodexSection(model: CodexSectionModel(tiles: codexModel.tiles,
+        cases.append(SnapshotCase("codex-section-error", size: CGSize(width: 1080, height: 470), scheme: .dark) {
+            CodexSection(model: CodexSectionModel(stats: codexModel.stats, cpu: codexModel.cpu, mem: codexModel.mem,
                                                   error: "Close extra Codex windows before switching accounts."))
-                .padding(Theme.Space.xl)
+                .padding(Theme.Space.xxl)
         })
-        cases.append(SnapshotCase("window-full-codex", size: CGSize(width: 1080, height: 1100), tolerance: 0.01) {
+        cases.append(SnapshotCase("codex-detail", size: CGSize(width: 760, height: 640), tolerance: 0.015) {
+            CodexDetailView(stat: codexStats[0], cpu: codexModel.cpu[CodexStat.stockID]!,
+                            mem: codexModel.mem[CodexStat.stockID]!, otherRunning: false)
+        })
+        cases.append(SnapshotCase("codex-detail-stopped-dark", size: CGSize(width: 760, height: 520), tolerance: 0.015, scheme: .dark) {
+            CodexDetailView(stat: codexStats[1], cpu: [], mem: [], otherRunning: true)
+        })
+        cases.append(SnapshotCase("compact-rows", size: CGSize(width: 760, height: 260)) {
+            VStack(spacing: Theme.Space.lg) {
+                CompactList([Fixtures.clientX, Fixtures.defaultStopped]) { ClaudeCompactRow(stat: $0) }
+                CompactList(Array(codexStats.dropFirst())) { CodexCompactRow(stat: $0, otherRunning: true) }
+            }
+            .padding(Theme.Space.xl)
+        })
+        cases.append(SnapshotCase("fleet-bar-leaking", size: CGSize(width: 1080, height: 100)) {
+            KPIStripView(profiles: Fixtures.all, codex: codexStats, leaking: ["Research"])
+                .padding(Theme.Space.lg)
+        })
+        cases.append(SnapshotCase("sheet-new-codex", size: CGSize(width: 440, height: 300)) {
+            NewCodexAccountSheet(snapshotText: "Client", onCreate: { _ in nil }, onCancel: {})
+        })
+        cases.append(SnapshotCase("window-full-codex", size: CGSize(width: 1180, height: 940), tolerance: 0.01) {
             DashboardContent(profiles: Fixtures.all, cards: cards, selection: nil, scrolls: false,
                              codex: codexModel)
-                .frame(width: 1080, height: 1100)
+                .frame(width: 1180, height: 940)
         })
-        cases.append(SnapshotCase("window-full-dark", size: CGSize(width: 1080, height: 720), tolerance: 0.01, scheme: .dark) {
+        cases.append(SnapshotCase("window-full-codex-dark", size: CGSize(width: 1180, height: 940), tolerance: 0.01, scheme: .dark) {
+            DashboardContent(profiles: Fixtures.all, cards: cards, selection: nil, scrolls: false,
+                             codex: codexModel)
+                .frame(width: 1180, height: 940)
+        })
+        // Responsive: a narrow window — KPI tiles wrap, cards go single-column.
+        cases.append(SnapshotCase("window-narrow", size: CGSize(width: 640, height: 1900), tolerance: 0.01) {
+            DashboardContent(profiles: Fixtures.all, cards: cards, selection: nil, scrolls: false,
+                             codex: codexModel)
+                .frame(width: 640, height: 1900)
+        })
+        cases.append(SnapshotCase("list-view-codex", size: CGSize(width: 760, height: 420), tolerance: 0.01) {
+            ProfileListView(profiles: Fixtures.all, selection: .constant("codex:stock"), codex: codexStats)
+        })
+        cases.append(SnapshotCase("window-full-dark", size: CGSize(width: 1080, height: 860), tolerance: 0.01, scheme: .dark) {
             DashboardContent(profiles: Fixtures.all, cards: cards, selection: "research", scrolls: false)
-                .frame(width: 1080, height: 720)
+                .frame(width: 1080, height: 860)
         })
 
         // Reicon glyph gallery — every icon the app vendors, so a bad path parse or

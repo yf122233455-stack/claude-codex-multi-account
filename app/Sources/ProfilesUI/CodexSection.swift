@@ -1,22 +1,5 @@
 import SwiftUI
-
-/// One Codex account tile: the stock installation or a named login.
-public struct CodexTile: Identifiable, Sendable, Equatable {
-    /// `CodexTile.stockID` for the stock installation, else the account's UUID string.
-    public let id: String
-    public let name: String
-    /// Whether this account's ChatGPT/Codex desktop is the one running now.
-    public let active: Bool
-
-    public static let stockID = "stock"
-    public var isStock: Bool { id == Self.stockID }
-
-    public init(id: String, name: String, active: Bool) {
-        self.id = id
-        self.name = name
-        self.active = active
-    }
-}
+import ProfilesCore
 
 /// A remembered Codex project folder (path is the id).
 public struct CodexProjectItem: Identifiable, Sendable, Equatable {
@@ -28,258 +11,284 @@ public struct CodexProjectItem: Identifiable, Sendable, Equatable {
     }
 }
 
-/// Everything the Codex section renders. Pure data, so the section snapshots.
+/// Everything the Codex section renders. Pure data, so it snapshots.
 public struct CodexSectionModel: Sendable, Equatable {
-    public var tiles: [CodexTile]
+    public var stats: [CodexStat]
+    public var cpu: [String: [Double]]
+    public var mem: [String: [Double]]
     public var projects: [CodexProjectItem]
     public var switching: Bool
     public var error: String?
 
-    public init(tiles: [CodexTile], projects: [CodexProjectItem] = [], switching: Bool = false, error: String? = nil) {
-        self.tiles = tiles
+    public init(stats: [CodexStat], cpu: [String: [Double]] = [:], mem: [String: [Double]] = [:],
+                projects: [CodexProjectItem] = [], switching: Bool = false, error: String? = nil) {
+        self.stats = stats
+        self.cpu = cpu
+        self.mem = mem
         self.projects = projects
         self.switching = switching
         self.error = error
     }
 
-    public var anyActive: Bool { tiles.contains { $0.active } }
+    public var anyRunning: Bool { stats.contains { $0.running } }
+    public var runningCount: Int { stats.filter(\.running).count }
 }
 
-/// The section's intents. The scene performs them (the view never touches Codex).
+/// The section's intents. The scene performs them (the views never touch Codex).
 public struct CodexSectionActions {
     public var open: (String) -> Void
-    public var add: (String) -> Bool
+    public var details: (String) -> Void
+    public var add: () -> Void
     public var openProject: (String) -> Void
     public var chooseFolder: () -> Void
     public var dismissError: () -> Void
+    /// Codex CLI in Terminal: (account id, folder path or nil for home).
+    public var terminal: (String, String?) -> Void
+    /// Codex CLI in Terminal, asking for the folder first.
+    public var terminalChooseFolder: (String) -> Void
 
     public init(open: @escaping (String) -> Void = { _ in },
-                add: @escaping (String) -> Bool = { _ in true },
+                details: @escaping (String) -> Void = { _ in },
+                add: @escaping () -> Void = {},
                 openProject: @escaping (String) -> Void = { _ in },
                 chooseFolder: @escaping () -> Void = {},
-                dismissError: @escaping () -> Void = {}) {
+                dismissError: @escaping () -> Void = {},
+                terminal: @escaping (String, String?) -> Void = { _, _ in },
+                terminalChooseFolder: @escaping (String) -> Void = { _ in }) {
         self.open = open
+        self.details = details
         self.add = add
         self.openProject = openProject
         self.chooseFolder = chooseFolder
         self.dismissError = dismissError
+        self.terminal = terminal
+        self.terminalChooseFolder = terminalChooseFolder
+    }
+
+    /// The "Codex CLI" menu for one account (home, remembered projects, choose…).
+    @MainActor public func showTerminalMenu(_ id: String, projects: [CodexProjectItem]) {
+        var items: [PopupMenuItem] = [.header(L10n.text("Codex CLI in Terminal")),
+                                      .action(L10n.text("Home Folder")) { terminal(id, nil) }]
+        items += projects.map { p in .action(p.name) { terminal(id, p.id) } }
+        items += [.separator, .action(L10n.text("Choose Folder…")) { terminalChooseFolder(id) }]
+        PopupMenu.show(items)
+    }
+
+    /// The project-folder menu (opens the folder in the running Codex desktop).
+    @MainActor public func showProjectMenu(_ projects: [CodexProjectItem]) {
+        var items: [PopupMenuItem] = projects.map { p in .action(p.name) { openProject(p.id) } }
+        if !items.isEmpty { items.append(.separator) }
+        items.append(.action(L10n.text("Choose Another Folder…")) { chooseFolder() })
+        PopupMenu.show(items)
     }
 }
 
-/// The Codex (ChatGPT desktop) account switcher, as a first-class section of the
-/// main window: one tile per account with a one-click Open / Switch, an inline
-/// Add Account tile, and the project-folder opener in the section header.
-public struct CodexSection: View {
-    let model: CodexSectionModel
+/// One Codex account card — built from the same pieces as the Claude
+/// `ProfileCardView` (chrome, identity row, metric wells, fact list, footer), so
+/// the two products read as one dashboard.
+public struct CodexCardView: View {
+    let stat: CodexStat
+    let cpu: [Double]
+    let mem: [Double]
+    /// Whether another account's desktop is running (Open becomes Switch).
+    let otherRunning: Bool
+    let switching: Bool
+    let projects: [CodexProjectItem]
     let actions: CodexSectionActions
-    /// Snapshot-only: text shown in the add field (native TextField paints empty headless).
-    let snapshotNewName: String?
+    let fillsHeight: Bool
 
-    @Environment(\.snapshotMode) private var snapshotMode
-    @State private var newName = ""
-
-    public static let tint = Color(nsColor: .systemIndigo)
-
-    public init(model: CodexSectionModel, actions: CodexSectionActions = CodexSectionActions(),
-                snapshotNewName: String? = nil) {
-        self.model = model
+    public init(stat: CodexStat, cpu: [Double] = [], mem: [Double] = [], otherRunning: Bool = false,
+                switching: Bool = false, projects: [CodexProjectItem] = [],
+                actions: CodexSectionActions = CodexSectionActions(), fillsHeight: Bool = false) {
+        self.stat = stat
+        self.cpu = cpu
+        self.mem = mem
+        self.otherRunning = otherRunning
+        self.switching = switching
+        self.projects = projects
         self.actions = actions
-        self.snapshotNewName = snapshotNewName
+        self.fillsHeight = fillsHeight
     }
 
-    private let columns = [GridItem(.adaptive(minimum: 300, maximum: 420), spacing: Theme.Space.md)]
+    private var loginText: String { stat.isStock ? L10n.text("Default login") : L10n.text("Separate login") }
 
     public var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.md) {
-            header
+            identityRow
+            if stat.running { runningContent } else { stoppedContent }
+        }
+        .cardChrome(fillsHeight: fillsHeight)
+        .accessibilityIdentifier("codex-card-\(stat.id)")
+    }
+
+    private var identityRow: some View {
+        HStack(alignment: .center, spacing: Theme.Space.md) {
+            BadgeDisc(codex: stat, size: 36)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(stat.name)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(Theme.text)
+                        .lineLimit(1)
+                    if stat.isStock { TagChip(L10n.text("Default")) }
+                }
+                HStack(spacing: 6) {
+                    StatusDot(running: stat.running, size: 7)
+                    if stat.running {
+                        (Text(L10n.text("Running")).foregroundColor(Theme.mint)
+                         + Text(L10n.format(" · %lld Procs", stat.procs)).foregroundColor(Theme.text2))
+                            .font(.system(size: 11.5))
+                            .monospacedDigit()
+                            .lineLimit(1)
+                    } else {
+                        Text(L10n.text("Not running"))
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(Theme.text2)
+                            .lineLimit(1)
+                    }
+                }
+            }
+            Spacer(minLength: Theme.Space.sm)
+        }
+    }
+
+    private var footer: some View {
+        CardFooter {
+            primaryButton
+            cliButton
+            Spacer(minLength: 0)
+            DetailsLink { actions.details(stat.id) }
+                .accessibilityIdentifier("codex-details-\(stat.id)")
+        }
+    }
+
+    private var runningContent: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.md) {
+            HStack(alignment: .top, spacing: Theme.Space.sm) {
+                MetricWell(icon: .cpu, label: "CPU", value: formatCPU(stat.cpu),
+                           series: cpu.isEmpty ? [stat.cpu] : cpu, tint: Theme.cpuLine)
+                MetricWell(icon: .memory, label: L10n.text("Memory"), value: formatMemoryMB(stat.mem),
+                           series: mem.isEmpty ? [stat.mem] : mem, tint: Theme.memLine)
+            }
+            HStack(spacing: 6) {
+                Icon(.user, size: 12)
+                Text(loginText)
+                Text(L10n.format("· opened %lld×", stat.opens))
+                    .foregroundStyle(Theme.text3)
+                    .monospacedDigit()
+            }
+            .font(.system(size: 11))
+            .foregroundStyle(Theme.text2)
+            Spacer(minLength: 0)
+            footer
+        }
+    }
+
+    private var stoppedContent: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.md) {
+            FactList([
+                .init(.user, L10n.text("Login"), loginText),
+                .init(.play, L10n.text("Opened"), "\(stat.opens)×"),
+                .init(.clock, L10n.text("Last opened"), stat.last.isEmpty ? "—" : stat.last),
+            ])
+            Spacer(minLength: 0)
+            footer
+        }
+    }
+
+    /// Show (running) / Switch (another account is running) / Open.
+    private var primaryButton: some View {
+        Button {
+            actions.open(stat.id)
+        } label: {
+            if stat.running {
+                IconTitle(L10n.text("Show Window"), .window)
+            } else if otherRunning {
+                IconTitle(L10n.text("Switch"), .restart)
+            } else {
+                IconTitle(L10n.text("Open"), .play)
+            }
+        }
+        .buttonStyle(PillButtonStyle(.mint))
+        .disabled(switching)
+        .help(otherRunning && !stat.running
+              ? L10n.text("Switching reopens the desktop app. Your local chats and project folders stay available.") : "")
+        .accessibilityIdentifier("codex-open-\(stat.id)")
+    }
+
+    private var cliButton: some View {
+        Button {
+            actions.showTerminalMenu(stat.id, projects: projects)
+        } label: {
+            IconTitle("CLI", .terminal, chevron: true)
+        }
+        .buttonStyle(PillButtonStyle(.neutral))
+        .help(L10n.text("Open the Codex CLI as this account in Terminal"))
+        .accessibilityIdentifier("codex-cli-\(stat.id)")
+    }
+}
+
+/// The Codex section of the dashboard: the same product header as Claude's, an
+/// optional error banner, and the card grid.
+public struct CodexSection: View {
+    let model: CodexSectionModel
+    let actions: CodexSectionActions
+    let columns: [GridItem]
+
+    public init(model: CodexSectionModel, actions: CodexSectionActions = CodexSectionActions(),
+                columns: [GridItem] = [GridItem(.adaptive(minimum: 300), spacing: Theme.Space.lg)]) {
+        self.model = model
+        self.actions = actions
+        self.columns = columns
+    }
+
+    private var summary: String {
+        L10n.format("%lld accounts · %lld running", model.stats.count, model.runningCount)
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.md) {
+            ProductHeader(.codex, summary: summary) {
+                if model.switching {
+                    Text(L10n.text("Switching Codex account…"))
+                        .font(.system(size: 11))
+                        .foregroundStyle(Theme.text2)
+                }
+                Button { actions.showProjectMenu(model.projects) } label: {
+                    IconTitle(L10n.text("Open Project Folder"), .terminal, chevron: true)
+                }
+                .buttonStyle(PillButtonStyle(.neutral, compact: true))
+                .disabled(model.switching || !model.anyRunning)
+                .help(model.anyRunning ? L10n.text("Open Project Folder")
+                                       : L10n.text("Open one Codex account before opening a project folder."))
+                .accessibilityIdentifier("codex-open-project-folder")
+                Button { actions.add() } label: { IconTitle(L10n.text("New Account"), .add) }
+                    .buttonStyle(PillButtonStyle(.neutral, compact: true))
+                    .accessibilityIdentifier("codex-add-account")
+            }
             if let error = model.error {
                 errorBanner(error)
             }
-            LazyVGrid(columns: columns, alignment: .leading, spacing: Theme.Space.md) {
-                ForEach(model.tiles) { tile($0) }
-                addTile
+            if model.anyRunning {
+            LazyVGrid(columns: columns, alignment: .leading, spacing: Theme.Space.lg) {
+                ForEach(model.stats.filter(\.running)) { s in
+                    CodexCardView(stat: s, cpu: model.cpu[s.id] ?? [], mem: model.mem[s.id] ?? [],
+                                  otherRunning: model.anyRunning && !s.running, switching: model.switching,
+                                  projects: model.projects, actions: actions, fillsHeight: true)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                }
+            }
+            }
+            let idle = model.stats.filter { !$0.running }
+            if !idle.isEmpty {
+                CompactList(idle) { s in
+                    CodexCompactRow(stat: s, otherRunning: model.anyRunning, switching: model.switching,
+                                    projects: model.projects, actions: actions)
+                }
             }
         }
         .accessibilityIdentifier("codex-section")
     }
-
-    // MARK: Header
-
-    private var header: some View {
-        HStack(spacing: Theme.Space.sm) {
-            Icon(.user, size: 15)
-                .foregroundStyle(Self.tint)
-            Text("Codex")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Theme.text)
-            Text(L10n.text("ChatGPT desktop accounts"))
-                .font(.system(size: 12))
-                .foregroundStyle(Theme.text3)
-                .lineLimit(1)
-            if model.switching {
-                if snapshotMode {
-                    Text(L10n.text("Switching Codex account…"))
-                        .font(.system(size: 11)).foregroundStyle(Theme.text2)
-                } else {
-                    ProgressView().controlSize(.small)
-                    Text(L10n.text("Switching Codex account…"))
-                        .font(.system(size: 11)).foregroundStyle(Theme.text2)
-                }
-            }
-            Spacer(minLength: Theme.Space.sm)
-            projectMenu
-        }
-    }
-
-    private var projectLabel: some View {
-        HStack(spacing: 5) {
-            Icon(.terminal, size: 13)
-            Text(L10n.text("Open Project Folder"))
-            Icon(.chevronDown, size: 9, weight: 1.3)
-        }
-    }
-
-    @ViewBuilder private var projectMenu: some View {
-        if snapshotMode {
-            Button {} label: { projectLabel }
-                .buttonStyle(PillButtonStyle(.neutral, compact: true))
-        } else {
-            Menu {
-                ForEach(model.projects) { project in
-                    Button(project.name) { actions.openProject(project.id) }
-                }
-                if !model.projects.isEmpty { Divider() }
-                Button(L10n.text("Choose Another Folder…")) { actions.chooseFolder() }
-            } label: {
-                Label { Text(L10n.text("Open Project Folder")) } icon: {
-                    Image(nsImage: RIcon.terminal.templateImage(size: 14))
-                }
-                .labelStyle(.titleAndIcon)
-            }
-            .menuStyle(.button)
-            .buttonStyle(.bordered)
-            .controlSize(.small)
-            .fixedSize()
-            .disabled(model.switching || !model.anyActive)
-            .help(model.anyActive ? L10n.text("Open Project Folder")
-                                  : L10n.text("Open one Codex account before opening a project folder."))
-            .accessibilityIdentifier("codex-open-project-folder")
-        }
-    }
-
-    // MARK: Tiles
-
-    private func tile(_ t: CodexTile) -> some View {
-        HStack(spacing: Theme.Space.md) {
-            avatar(t)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(t.name)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Theme.text)
-                    .lineLimit(1)
-                HStack(spacing: 5) {
-                    StatusDot(running: t.active, size: 6)
-                    Text(t.active ? L10n.text("Open now") : (t.isStock ? L10n.text("Default login") : L10n.text("Separate login")))
-                        .font(.system(size: 11))
-                        .foregroundStyle(t.active ? Theme.mint : Theme.text2)
-                        .lineLimit(1)
-                }
-            }
-            Spacer(minLength: Theme.Space.sm)
-            Button {
-                actions.open(t.id)
-            } label: {
-                HStack(spacing: 4) {
-                    Icon(t.active ? .window : (model.anyActive ? .restart : .play), size: 12)
-                    Text(t.active ? L10n.text("Show") : (model.anyActive ? L10n.text("Switch") : L10n.text("Open")))
-                }
-            }
-            .buttonStyle(PillButtonStyle(t.active ? .neutral : .mint, compact: true))
-            .disabled(model.switching)
-            .help(model.anyActive && !t.active
-                  ? L10n.text("Switching reopens the desktop app. Your local chats and project folders stay available.")
-                  : "")
-            .accessibilityIdentifier("codex-open-\(t.id)")
-        }
-        .padding(Theme.Space.md)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .groupedSurface()
-        .overlay(
-            RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
-                .strokeBorder(t.active ? Self.tint.opacity(0.55) : .clear, lineWidth: 1.5)
-        )
-    }
-
-    private func avatar(_ t: CodexTile) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
-        return Group {
-            if t.isStock {
-                Icon(.desktop, size: 18)
-                    .foregroundStyle(Theme.text2)
-                    .frame(width: 36, height: 36)
-                    .background(shape.fill(Theme.surface2))
-                    .overlay(shape.strokeBorder(Theme.hairline, lineWidth: 1))
-            } else {
-                Text(t.name.trimmingCharacters(in: .whitespaces).first.map { String($0).uppercased() } ?? "C")
-                    .font(.system(size: 16, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white)
-                    .frame(width: 36, height: 36)
-                    .background(shape.fill(Self.tint.gradient))
-            }
-        }
-    }
-
-    // MARK: Add tile
-
-    private var trimmedName: String {
-        (snapshotNewName ?? newName).trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    private func submit() {
-        guard !trimmedName.isEmpty else { return }
-        if actions.add(trimmedName) { newName = "" }
-    }
-
-    private var addTile: some View {
-        HStack(spacing: Theme.Space.sm) {
-            Icon(.add, size: 16)
-                .foregroundStyle(Theme.text2)
-                .frame(width: 36, height: 36)
-                .background(
-                    RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .strokeBorder(Theme.hairlineLit, style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
-                )
-            Group {
-                if snapshotMode {
-                    Text(snapshotNewName ?? L10n.text("Account name"))
-                        .foregroundStyle(snapshotNewName == nil ? Theme.text3 : Theme.text)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                } else {
-                    TextField(L10n.text("Account name"), text: $newName)
-                        .textFieldStyle(.plain)
-                        .onSubmit(submit)
-                        .accessibilityIdentifier("codex-account-name")
-                }
-            }
-            .font(.system(size: 13))
-            Button(L10n.text("Add Account"), action: submit)
-                .buttonStyle(PillButtonStyle(.neutral, compact: true))
-                .disabled(trimmedName.isEmpty || model.switching)
-                .accessibilityIdentifier("codex-add-account")
-        }
-        .padding(Theme.Space.md)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
-                .fill(Theme.surface1.opacity(0.55))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
-                .strokeBorder(Theme.hairlineLit, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
-        )
-    }
-
-    // MARK: Error
 
     private func errorBanner(_ message: String) -> some View {
         HStack(alignment: .top, spacing: Theme.Space.sm) {

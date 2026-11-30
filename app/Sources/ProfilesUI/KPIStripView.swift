@@ -1,113 +1,132 @@
 import SwiftUI
 import ProfilesCore
 
-/// The fleet instrument strip — the ONLY place aggregates live (cards carry
-/// per-instance only). A surface1 band of hairline-divided cells computed from
-/// the profiles. All numbers monospacedDigit.
+/// The fleet bar — one slim strip at the top of the overview: how many accounts
+/// run (Claude + Codex), and the memory / CPU they use together. Terminal counts
+/// and the handle pool live on the cards and detail pages; the bar only raises an
+/// amber alert when a profile is actually leaking handles.
+///
+/// Responsive: one row when it fits, otherwise the metrics wrap to a second row.
 public struct KPIStripView: View {
     let profiles: [ProfileStat]
+    let codex: [CodexStat]
+    /// Display names of profiles whose handle pool is actively leaking.
+    let leaking: [String]
 
-    public init(profiles: [ProfileStat]) {
+    public init(profiles: [ProfileStat], codex: [CodexStat] = [], leaking: [String] = []) {
         self.profiles = profiles
+        self.codex = codex
+        self.leaking = leaking
     }
 
     // MARK: Aggregates
     private var running: [ProfileStat] { profiles.filter { $0.running } }
-    private var totalMem: Double { running.reduce(0) { $0 + $1.mem } }
-    private var totalCPU: Double { running.reduce(0) { $0 + $1.cpu } }
-    private var totalTerminals: Int { profiles.reduce(0) { $0 + $1.ptys } }
-    private var runningCount: Int { running.count }
-    private var totalCount: Int { profiles.count }
-
-    /// Worst handle-pool ratio across the fleet (used/ceiling).
-    private var worstHandle: (used: Int, max: Int, ratio: Double) {
-        var best = (used: 0, max: 0, ratio: 0.0)
-        for p in profiles {
-            let r = p.ptmxMax > 0 ? Double(p.ptmx) / Double(p.ptmxMax) : 0
-            if r >= best.ratio { best = (p.ptmx, p.ptmxMax, r) }
-        }
-        return best
-    }
-
-    private var handleBarColor: Color {
-        let r = worstHandle.ratio
-        if r >= 0.90 { return Theme.coral }
-        if r >= 0.75 { return Theme.amber }
-        return Theme.text3
-    }
+    private var codexRunning: [CodexStat] { codex.filter { $0.running } }
+    private var totalMem: Double { running.reduce(0) { $0 + $1.mem } + codexRunning.reduce(0) { $0 + $1.mem } }
+    private var totalCPU: Double { running.reduce(0) { $0 + $1.cpu } + codexRunning.reduce(0) { $0 + $1.cpu } }
+    private var runningCount: Int { running.count + codexRunning.count }
+    private var totalCount: Int { profiles.count + codex.count }
 
     public var body: some View {
-        HStack(spacing: 0) {
-            cell(icon: .memory, tint: Theme.memLine, label: L10n.text("Memory in use"),
-                 value: formatMemoryMB(totalMem)) {
-                (Text(L10n.text("across ")) + Text("\(runningCount)").foregroundColor(Theme.mint)
-                 + Text(L10n.text(" running")))
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 0) {
+                metrics(divided: true)
+                Spacer(minLength: Theme.Space.md)
+                alert
             }
-            divider
-            cell(icon: .activity, tint: Theme.mint, label: L10n.text("Running"),
-                 value: "\(runningCount)/\(totalCount)") { EmptyView() }
-            divider
-            cell(icon: .cpu, tint: Theme.cpuLine, label: L10n.text("Total CPU"),
-                 value: formatCPU(totalCPU)) { EmptyView() }
-            divider
-            cell(icon: .terminal, tint: Theme.text2, label: L10n.text("Terminals"),
-                 value: "\(totalTerminals)") { EmptyView() }
-            divider
-            cell(icon: .handles, tint: handleBarColor == Theme.text3 ? Theme.text2 : handleBarColor,
-                 label: L10n.text("Handle pool"),
-                 value: "\(worstHandle.used)/\(worstHandle.max)") { handleBar }
+            VStack(alignment: .leading, spacing: Theme.Space.sm) {
+                HStack(spacing: 0) { metrics(divided: true) }
+                alert
+            }
         }
+        .padding(.horizontal, Theme.Space.lg)
         .padding(.vertical, Theme.Space.md)
-        .padding(.horizontal, Theme.Space.sm)
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .groupedSurface()
+        .accessibilityIdentifier("fleet-bar")
+    }
+
+    @ViewBuilder private func metrics(divided: Bool) -> some View {
+        item(icon: .activity, tint: Theme.mint, label: L10n.text("Running"),
+             value: "\(runningCount)/\(totalCount)",
+             detail: codex.isEmpty ? nil : L10n.format("Claude %lld · Codex %lld", running.count, codexRunning.count))
+        divider
+        item(icon: .memory, tint: Theme.memLine, label: L10n.text("Memory"), value: formatMemoryMB(totalMem), detail: nil)
+        divider
+        item(icon: .cpu, tint: Theme.cpuLine, label: "CPU", value: formatCPU(totalCPU), detail: nil)
     }
 
     private var divider: some View {
-        Rectangle()
-            .fill(Theme.hairline)
-            .frame(width: 1, height: 36)
+        Rectangle().fill(Theme.hairline).frame(width: 1, height: 28)
+            .padding(.horizontal, Theme.Space.lg)
     }
 
-    private func cell<Footer: View>(icon: RIcon, tint: Color, label: String, value: String,
-                                    @ViewBuilder footer: () -> Footer) -> some View {
-        HStack(alignment: .top, spacing: 10) {
-            Icon(icon, size: 15)
+    private func item(icon: RIcon, tint: Color, label: String, value: String, detail: String?) -> some View {
+        HStack(spacing: 10) {
+            Icon(icon, size: 14)
                 .foregroundStyle(tint)
                 .frame(width: 28, height: 28)
                 .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(tint.opacity(0.13)))
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: 0) {
                 Text(label)
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(Theme.text2)
-                    .lineLimit(1)
-                Text(value)
-                    .font(.system(size: 17, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(Theme.text)
-                    .lineLimit(1)
-                footer()
-                    .font(.system(size: 10.5))
-                    .foregroundStyle(Theme.text3)
-                    .monospacedDigit()
-                    .lineLimit(1)
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(value)
+                        .font(.system(size: 17, weight: .semibold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.text)
+                    if let detail {
+                        Text(detail)
+                            .font(.system(size: 11))
+                            .monospacedDigit()
+                            .foregroundStyle(Theme.text3)
+                    }
+                }
             }
-            Spacer(minLength: 0)
+            .fixedSize()
         }
-        .padding(.horizontal, Theme.Space.md)
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var handleBar: some View {
-        GeometryReader { geo in
-            ZStack(alignment: .leading) {
-                Capsule().fill(Theme.surface3)
-                Capsule()
-                    .fill(handleBarColor == Theme.text3 ? Theme.text3 : handleBarColor)
-                    .frame(width: Swift.max(geo.size.width * Swift.min(worstHandle.ratio, 1), 2))
+    @ViewBuilder private var alert: some View {
+        if !leaking.isEmpty {
+            HStack(spacing: 6) {
+                Icon(.warning, size: 13)
+                Text(L10n.format("Handle leak: %@", leaking.joined(separator: ", ")))
+                    .lineLimit(1)
             }
+            .font(.system(size: 12, weight: .medium))
+            .foregroundStyle(Theme.amber)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(Capsule().fill(Theme.amber.opacity(0.12)))
+            .fixedSize()
+            .accessibilityIdentifier("fleet-leak-alert")
         }
-        .frame(width: 56, height: 3)
-        .padding(.top, 3)
+    }
+}
+
+/// The page title above the instruments: "Overview" + a one-line fleet summary.
+public struct OverviewHeader: View {
+    let profiles: [ProfileStat]
+    let codex: [CodexStat]
+
+    public init(profiles: [ProfileStat], codex: [CodexStat] = []) {
+        self.profiles = profiles
+        self.codex = codex
+    }
+
+    public var body: some View {
+        let total = profiles.count + codex.count
+        let running = profiles.filter(\.running).count + codex.filter(\.running).count
+        VStack(alignment: .leading, spacing: 2) {
+            Text(L10n.text("Overview"))
+                .font(.system(size: 22, weight: .bold))
+                .foregroundStyle(Theme.text)
+            Text(L10n.format("%lld accounts · %lld running", total, running))
+                .font(.system(size: 13))
+                .monospacedDigit()
+                .foregroundStyle(Theme.text2)
+        }
     }
 }
