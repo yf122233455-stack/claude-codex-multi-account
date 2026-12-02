@@ -1,4 +1,4 @@
-<img src="docs/screenshots/app-icon.png" width="128" alt="App icon" align="right">
+<img src="docs/screenshots/app-icon.png" width="96" alt="App icon">
 
 # Claude & Codex Multi-Account
 

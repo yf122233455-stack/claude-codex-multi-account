@@ -1,4 +1,4 @@
-<img src="docs/screenshots/app-icon.png" width="128" alt="应用图标" align="right">
+<img src="docs/screenshots/app-icon.png" width="96" alt="应用图标">
 
 # Claude & Codex 多账号管理
 
