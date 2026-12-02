@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>Claude Profiles + Codex</string>
+	<string>Claude &amp; Codex Multi-Account</string>
 	<key>CFBundleExecutable</key>
 	<string>Profiles</string>
 	<key>CFBundleIconFile</key>
@@ -13,12 +13,10 @@
 	<key>CFBundleIdentifier</key>
 	<string>local.claude-profiles.manager</string>
 	<key>CFBundleName</key>
-	<string>Claude Profiles</string>
+	<string>Multi-Account</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.8.2</string>
-	<key>CFBundleVersion</key>
 	<string>0.8.2</string>
 	<key>CFBundleURLTypes</key>
 	<array>
@@ -31,9 +29,11 @@
 			</array>
 		</dict>
 	</array>
-	<key>NSAppleEventsUsageDescription</key>
-	<string>Claude Profiles sends each sign-in link to the Claude account you chose, and raises Claude's windows.</string>
+	<key>CFBundleVersion</key>
+	<string>0.8.2</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Claude Profiles sends each sign-in link to the Claude account you chose, and raises Claude's windows.</string>
 </dict>
 </plist>

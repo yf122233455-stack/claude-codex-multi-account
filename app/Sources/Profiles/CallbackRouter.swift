@@ -89,7 +89,7 @@ struct CallbackRouter {
     private func deliver(_ url: URL, slug: String, pid: Int32) {
         if !URLRouter.forward(url, toPID: pid) {
             alert(L10n.text("Couldn't deliver the sign-in link"),
-                  L10n.text("macOS blocked Claude Profiles from controlling Claude. Allow it in System Settings, Privacy & Security, Automation, then Sign in again."))
+                  L10n.text("macOS blocked Claude & Codex Multi-Account from controlling Claude. Allow it in System Settings, Privacy & Security, Automation, then Sign in again."))
         }
     }
 

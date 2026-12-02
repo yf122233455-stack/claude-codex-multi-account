@@ -51,7 +51,7 @@ struct ProfilesApp: App {
 
     var body: some Scene {
         // A new id starts from `defaultSize` instead of a remembered small frame.
-        WindowGroup("Claude Profiles + Codex", id: "dashboard") {
+        WindowGroup("Claude & Codex Multi-Account", id: "dashboard") {
             // Tile-first: no sidebar. The overview is the card grid or the list;
             // a card's "Details ›" (or a list row) pushes the detail page.
             DashboardView(store: store, page: $page,
@@ -219,7 +219,7 @@ struct ProfilesApp: App {
                 .accessibilityIdentifier("menubar-quit")
         } label: {
             Image(nsImage: RIcon.logo.templateImage(size: 17, weight: 1.15))
-                .accessibilityLabel("Claude Profiles + Codex")
+                .accessibilityLabel("Claude & Codex Multi-Account")
         }
     }
 
@@ -373,7 +373,7 @@ struct ProfilesApp: App {
             if needsAX && !Arrange.isTrusted {
                 Arrange.requestTrust()
                 notice(L10n.text("Allow Accessibility to stack windows"),
-                       L10n.text("Claude Profiles needs Accessibility access to move Claude's windows. Turn it on in System Settings, Privacy & Security, Accessibility, then choose Stack again."))
+                       L10n.text("Claude & Codex Multi-Account needs Accessibility access to move Claude's windows. Turn it on in System Settings, Privacy & Security, Accessibility, then choose Stack again."))
                 return
             }
             let screen = NSApp.keyWindow?.screen ?? NSScreen.main

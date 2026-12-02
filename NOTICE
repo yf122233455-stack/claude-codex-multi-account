@@ -20,3 +20,9 @@ unaffiliated with Anthropic.
 
 This distribution adds a Simplified Chinese interface, an in-app language
 selector, and a Codex desktop account switcher to Claude Profiles v0.8.0.
+
+Published as "Claude & Codex Multi-Account"
+(https://github.com/yf122233455-stack/claude-codex-multi-account), which also
+adds per-account usage limits for Claude and Codex, Claude Code per profile with
+shared history, an optional shared-memory MCP server, and Codex shared/separate
+account modes.

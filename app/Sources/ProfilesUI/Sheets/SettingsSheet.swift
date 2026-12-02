@@ -261,7 +261,7 @@ public struct SettingsSheet: View {
 
     private func routingSection(_ on: Bool) -> some View {
         FormGroup(L10n.text("Sign-in"),
-                  footer: L10n.text("Makes Claude Profiles the handler for claude:// links and forwards each login to the account you chose, so you never have to close the others. Turn it off to hand the links back to Claude. Links are passed straight through and never stored.")) {
+                  footer: L10n.text("Makes Claude & Codex Multi-Account the handler for claude:// links and forwards each login to the account you chose, so you never have to close the others. Turn it off to hand the links back to Claude. Links are passed straight through and never stored.")) {
             HStack {
                 Text(L10n.text("Send sign-in links to the right Claude"))
                     .font(.system(size: 13))

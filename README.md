@@ -1,155 +1,119 @@
-# Claude Profiles
+# Claude & Codex Multi-Account
 
-[![CI](https://github.com/jyito/Claude-Profiles/actions/workflows/ci.yml/badge.svg)](https://github.com/jyito/Claude-Profiles/actions/workflows/ci.yml)
-[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/jyito/Claude-Profiles/badge)](https://scorecard.dev/viewer/?uri=github.com/jyito/Claude-Profiles)
+**English** · [简体中文](README.zh-CN.md)
+
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-D85A30.svg)](LICENSE)
-[![Dependencies: none](https://img.shields.io/badge/dependencies-none-5DCAA5.svg)](#how-it-works-and-why-its-safe)
-[![Platform: macOS](https://img.shields.io/badge/platform-macOS-1A1915.svg)](#requirements)
+[![Platform: macOS 14+](https://img.shields.io/badge/platform-macOS_14%2B-1A1915.svg)](#requirements)
+[![Swift](https://img.shields.io/badge/SwiftUI-native-F05138.svg)](app/)
+[![Network: none](https://img.shields.io/badge/network-none-5DCAA5.svg)](#privacy--safety)
 
-Run multiple Claude accounts side by side on one Mac — each in its own Claude Desktop instance, permanently signed in, with a native dashboard for live resource monitoring and one-click management.
+**Run several Claude and Codex (ChatGPT) accounts on one Mac — side by side, always signed in, with one native dashboard.**
 
-![The Claude Profiles dashboard — multiple Claude accounts running side by side with live per-instance CPU, memory, terminal, and handle-pool stats](assets/hero-dashboard.png)
+Switch between your personal and work Claude accounts without logging out, open a second Codex account next to the first, keep chats and projects shared (or fully separate), and watch every account's 5-hour and weekly usage limits in one place.
 
-> **Unofficial.** This is a community tool, not an Anthropic product, and is not affiliated with or endorsed by Anthropic. "Claude" is a trademark of Anthropic, PBC. The tool is a thin launcher around the official Claude Desktop app; it never modifies it.
+![Overview — Claude and Codex accounts in one window](docs/screenshots/en/shell-overview.png)
+
+> **Unofficial.** A community tool, not affiliated with or endorsed by Anthropic or OpenAI. "Claude" is a trademark of Anthropic, PBC; "Codex" and "ChatGPT" are trademarks of OpenAI. The app is a thin launcher around the official desktop apps and never modifies them.
 
 ## Why
 
-Claude Desktop signs in one account at a time. If you have a personal Max plan and a business Max plan (or client accounts), switching means logging out and back in, constantly. Claude Profiles gives every account its own app icon — `Claude Business`, `Claude Personal`, `Claude Client X` — in your Dock, Spotlight, and Launchpad. Open as many as you like, simultaneously. Each stays signed in forever.
-
-<!-- SCREENSHOT — save as assets/dock.png (≥800px wide). Your Dock showing several distinct Claude profile icons running at once. -->
-<!-- ![Several Claude profiles running at once in the Dock](assets/dock.png) — uncomment once the screenshot exists -->
-
-
-## How it works (and why it's safe)
-
-Claude Desktop is an Electron app. Launched with `--user-data-dir=<path>`, it keeps **all** of its session state — auth tokens, cookies, local storage, MCP config — inside that directory. Claude Profiles simply gives each account its own directory under `~/.claude-instances/` and generates a tiny native `.app` wrapper that launches the real Claude.app pointed at it.
-
-That means:
-
-- **No credential handling, ever.** The launcher never sees, stores, or transmits passwords or tokens. Claude Desktop manages its own session inside each profile's folder, exactly like two browser profiles.
-- **No telemetry, no network connections.** The only stats are a small local text file per profile (launch history, last 50 entries) shown in the dashboard. Delete it any time.
-- **No modification of Claude.app.** The official app's code signature stays intact; auto-updates keep working.
-- **No runtime dependencies.** The dashboard is a native SwiftUI binary built with the macOS Command Line Tools (no Xcode) and pulls in **zero** third-party SwiftPM packages; the `engine.sh` backend is pure bash on macOS built-ins. No Node, no Python, no Homebrew at runtime.
+Claude Desktop and the Codex app each sign in **one account at a time**. With a personal plan plus a work plan (or client accounts), you log out and back in all day — and lose track of which account has quota left. This app gives every account its own permanently signed-in instance, runs as many as you like at once, and shows them all on one dashboard.
 
 ## Features
 
-- **One-click profiles** — create a profile from a dialog; a native app appears instantly with the real Claude icon. Sign in once; it's permanent.
-- **Live dashboard** — a native **SwiftUI** tile-or-list app: a KPI strip, a card grid (or dense list), and master-detail profile pages with hero trend charts and a handle-leak verdict. Live cards show each instance's CPU, memory, process count, terminals, and disk, with rolling sparklines and a leak gauge, refreshed every 2 seconds. Stats are strictly per-instance: one account's numbers can never bleed into another's.
-- **Per-instance drill-down** — expand any card in place. A *running* profile reveals a live table of its terminal sessions (device, command, idle time) with one-click close; a *stopped* profile reveals granular cleanup tiers — Caches / GPU / Logs / Everything. A **Throttle** control lowers a CPU-hogging instance's priority without quitting it.
+### Claude
+- **Unlimited Claude Desktop accounts**, each its own Dock app, all running at the same time and staying signed in.
+- **Usage limits per account** — 5-hour and weekly usage bars with reset times, so you know which account to use next.
+- **Claude Code per account** — one click opens Terminal running `claude` as that account. Conversation history (`projects/`, `history.jsonl`) is shared, so `claude --resume` sees everything from any account.
+- **Shared memory (optional)** — a bundled local MCP server lets every Claude account read and write the same notes.
+- **Live monitoring** — CPU, memory, terminals and a leak gauge for Claude Desktop's known terminal-handle leak, with one-click restart.
+- **Sign-in routing** — send the browser login callback to the right account instead of whichever window macOS picks.
 
-  <!-- SCREENSHOT — save as assets/drilldown.png (≥1000px wide). An expanded running card showing the terminals table; crop to the card. -->
-  <!-- ![A running profile expanded to its live terminals table](assets/drilldown.png) — uncomment once the screenshot exists -->
-- **Terminal-handle leak guard** — Claude Desktop leaks `/dev/ptmx` master handles (one per terminal session, never released); enough of them across instances can exhaust the system pool and wedge the whole Mac. The dashboard counts them per instance, shows a quiet *"N leaked"* stat once it matters, and offers a two-step **Restart to free handles** in **+ Details** — the only way to reclaim another process's handles. Optional auto-restart over a threshold heals it unattended.
-- **Menu-bar switcher** — a menu-bar item lists every account; click one to focus or launch it without opening the dashboard.
-- **Keyboard switching** — **⌘⌥1–9** focuses an instance while the dashboard is up; for the same chord *globally*, a copy-paste [Hammerspoon recipe](docs/HOTKEYS.md) drives the headless `engine focus` (your own optional tool — the app ships no global hooks).
-- **Automatic maintenance (opt-in)** — Settings can auto-clear caches on stopped profiles over a size limit, auto-close terminals idle past a threshold, and auto-restart a leaking instance. All off by default and local-only.
-- **Show Window** — with many instances and many windows, one click raises every window of a *specific* instance. It targets the process by PID via `NSRunningApplication`, which works even though all instances share Claude's bundle identifier — and needs no Accessibility permissions (only **Stack** does).
-- **Cleanup utilities** — graceful quit, force-quit of a full process tree (releases stuck terminals), per-profile cache clearing, and an Emergency Stop killswitch. Cache clearing only ever deletes regenerable Electron caches; it refuses to run against a live instance and never touches sign-ins.
-- **Safe removal** — deleting a profile's app takes one confirmation; deleting its saved login requires literally typing `DELETE`.
-- **Scriptable, too** — every action the dashboard performs is also reachable from `cli/claude-profiles.sh`, which drives the same `engine.sh` backend, so the whole tool is usable headlessly.
-- **Remote, from your iPad** — each card's **Remote** button runs that profile's Claude Code session in `screen` and shows copy-paste SSH lines (same-network and, with Tailscale, any-network) so you can **SSH into it from your iPad** — real remote sessions, no network server. A mint dot marks accounts whose session is already live, and the modal includes a **QR of the attach line** to read straight onto your phone's camera. (See [docs/REMOTE.md](docs/REMOTE.md).)
-- **CLI for power users** — `cli/claude-profiles.sh` mirrors everything for scripting, plus a `code-alias` command for per-account [Claude Code](https://docs.claude.com/en/docs/claude-code/overview) config dirs and the same `remote` flow on the command line.
+![Claude accounts with usage limits](docs/screenshots/en/page-claude-usage.png)
+
+### Codex (ChatGPT desktop)
+- **Multiple Codex accounts** — add as many logins as you need.
+- **Shared or separate, per account**
+  - *Shared*: same chats, projects, `AGENTS.md` and skills as your normal Codex; switching is one click.
+  - *Separate*: everything of its own, and it can run **at the same time** as your other Codex accounts.
+- **Usage limits** — 5-hour and weekly limits for each account, read from Codex's own local records.
+- **Codex CLI per account** — open Terminal running `codex` with that account's login, in any recent project.
+
+| Codex accounts | Account detail |
+|---|---|
+| ![Codex accounts](docs/screenshots/en/shell-codex.png) | ![Codex account detail with usage limits](docs/screenshots/en/codex-detail.png) |
+
+| New Codex account: shared or separate | Menu bar switcher |
+|---|---|
+| ![Shared or separate account](docs/screenshots/en/sheet-new-codex.png) | ![Menu bar switcher](docs/screenshots/en/menu-content.png) |
+
+### Everyday
+- **Stack** — tile all Claude windows, Codex windows and terminals side by side in one click.
+- **Menu bar switcher**, keyboard shortcuts, list or card view.
+- **Warm or cool theme**, light and dark mode, **English and 简体中文** UI.
+- **Cleanup** — clear regenerable caches per account (never logins or chats).
+
+| Dark mode | Cool theme |
+|---|---|
+| ![Dark mode](docs/screenshots/en/shell-overview-dark.png) | ![Cool theme](docs/screenshots/en/shell-overview-cool-dark.png) |
+
+## How it works
+
+- **Claude**: Claude Desktop is an Electron app. Started with `--user-data-dir=<folder>`, it keeps its whole session in that folder. Each account gets its own folder under `~/.claude-instances/` and a tiny `.app` wrapper that launches the real Claude.app pointed at it.
+- **Codex**: each account gets its own `CODEX_HOME`. Shared accounts link their chat folders to your normal `~/.codex`, and separate accounts keep their own.
+- **Usage limits** come only from local files the official tools already write. Codex records them in its session files. For Claude, the bundled `ProfilesStatusLine` is installed as each account's Claude Code status line, and it saves the numbers Claude Code passes to it.
+
+## Privacy & safety
+
+- **Never touches credentials.** No passwords, tokens, cookies or Keychain. Each app manages its own login inside its own folder.
+- **No network, no telemetry.** The app makes no network connections at all.
+- **Never modifies Claude.app or the Codex app**, so their code signatures stay intact.
+- Your normal Claude data folder is left alone, and deleting an account's data takes a typed confirmation.
 
 ## Requirements
 
-- **macOS 14 (Sonoma) or newer.** The dashboard and the one-click Show Window
-  flow rely on macOS 14+ behaviour; older versions aren't supported.
-- **[Claude Desktop](https://claude.ai/download)** installed (this tool launches
-  the real app — it never bundles or modifies it).
-- Nothing else to install: no Homebrew, Node, Python, or admin rights. The app
-  is a self-contained native SwiftUI binary plus a bash `engine.sh`, all on
-  macOS built-ins — which is also why the download is so small. (Building from
-  source needs the free Command Line Tools; running the release does not.)
+- macOS 14 (Sonoma) or newer
+- [Claude Desktop](https://claude.ai/download) and/or the [Codex app](https://openai.com/codex/)
+- Optional: [Claude Code](https://docs.anthropic.com/en/docs/claude-code) and the Codex CLI for the terminal features
 
-## Install (users)
+## Install
 
-**Homebrew** (easiest):
-
-```sh
-brew install --cask jyito/tap/claude-profiles
-```
-
-**Or [⬇ download the latest release](https://github.com/jyito/Claude-Profiles/releases/latest)** — under **Assets**, grab `Claude-Profiles.dmg` (or `.zip`), then open it and drag **Claude Profiles.app** to Applications. Either way, releases are **signed with an Apple Developer ID and notarized**, so it opens with a normal double-click (just the standard one-time "downloaded from the internet" confirmation). Full steps and why it's safe: **[docs/INSTALL.md](docs/INSTALL.md)**.
-
-## Build from source
-
-Building needs the macOS **Command Line Tools** (`xcode-select --install`) for
-the Swift toolchain — no full Xcode required.
+Build from source with the free Xcode Command Line Tools (no full Xcode needed):
 
 ```bash
-git clone https://github.com/jyito/Claude-Profiles.git
-cd Claude-Profiles
-cd app && swift build         # compile the native SwiftUI app (ProfilesCore + UI + Profiles)
-cd ..
-bash scripts/build.sh         # release-build + assemble dist/Claude Profiles.app (+ DMG on macOS)
-bash tests/run-tests.sh       # bash/engine suite, runs on macOS or Linux
+git clone https://github.com/yf122233455-stack/claude-codex-multi-account.git
+cd claude-codex-multi-account
+bash scripts/build.sh
+cp -R "dist/Claude Profiles.app" ~/Applications/
+open ~/Applications/"Claude Profiles.app"
 ```
 
-`build.sh` runs `swift build -c release`, then drops the `Profiles` binary into
-the bundle alongside `engine.sh`. The Swift logic + render tests run as
-executable runners (`swift run ProfilesCoreTests`, `swift run ProfilesSnapshotTests`)
-because XCTest needs full Xcode.
+## Development
 
-## Repository layout
-
-```
-app/        native SwiftUI package (SwiftPM): ProfilesCore (pure logic + engine
-            seam), ProfilesUI (Theme + views), Profiles (the @main app binary)
-src/        engine.sh (stats/actions backend), badge-icon.applescript (icon
-            compositor), Info.plist
-cli/        standalone CLI driving the same engine.sh
-scripts/    build.sh (compile + assemble bundle), make-dmg.sh (native DMG, macOS)
-docs/       INSTALL.md (end users), REMOTE.md (terminal access), ARCHITECTURE.md (how it all works)
-tests/      Linux-compatible bash/engine suite with shimmed macOS tools
+```bash
+cd app && swift build                       # build
+cd app && swift run ProfilesCoreTests       # logic tests
+cd app && swift run ProfilesSnapshotTests   # golden-image UI tests
+bash tests/run-tests.sh                     # engine tests
 ```
 
-## Architecture in one paragraph
+The app is a SwiftPM package in `app/`, built with SwiftUI. Live data comes from the bash engine `src/engine.sh`. See [CLAUDE.md](CLAUDE.md) for the architecture and project rules.
 
-A profile is a generated `.app` bundle whose entire executable is a short bash script: `open -n -a Claude.app --args --user-data-dir=~/.claude-instances/<slug>`. The manager is a native **SwiftUI** app (`Profiles.app`): a `NavigationSplitView` dashboard plus a `MenuBarExtra` switcher. It never talks to Claude's servers — its only backend is `engine.sh`, which it runs with `Process` and decodes from JSON via `Codable` (a real typed boundary). The engine attributes processes to instances by their `--user-data-dir` argument and walks the child tree for helpers. Show Window raises an instance's windows by PID. Full detail in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+## Credits
 
-```mermaid
-flowchart TD
-    U([You]) -->|click| APP["Profiles.app<br/>native SwiftUI<br/>(dashboard + MenuBarExtra)"]
-    APP -->|"Process + Codable<br/>(stats · actions)"| ENGINE["engine.sh<br/>bash · macOS built-ins only"]
-    ENGINE -->|ps · lsof · du| PROCS[("Running Claude<br/>process trees")]
-    ENGINE -->|reads / cleans caches| DIRS[("~/.claude-instances/&lt;slug&gt;<br/>per-profile data dir")]
-    ENGINE -.->|"create writes"| WRAP["Profile wrapper .app<br/>open -n -a Claude.app --user-data-dir=…"]
-    WRAP -->|spawns| PROCS
-    APP -.->|"Show Window by PID"| PROCS
-```
+This project is a derivative of **[Claude Profiles by jyito](https://github.com/jyito/Claude-Profiles)** (Apache-2.0), which created the multi-instance Claude launcher and dashboard. This fork adds:
 
-## Known limitations
+- Codex account switching with shared or separate modes
+- Usage limits for Claude and Codex
+- Claude Code per account, with shared history
+- Shared memory
+- A redesigned sidebar UI
+- A Simplified Chinese interface
 
-- **Gatekeeper**: releases (v0.6.0+) are signed with an Apple Developer ID and notarized, so they open with a normal double-click (just the standard one-time "downloaded from the internet" confirmation). Apps the manager generates locally carry no quarantine and open normally.
-- **Deep-link logins**: macOS routes `claude://` callbacks to one instance, with no chooser. Use **Sign in with this account** on a card: with **Settings → "Send sign-in links to the right Claude"** on, Claude Profiles forwards the login to that account (nothing is closed); with it off, the other instances are closed for the sign-in and restored afterwards. The login page's copy-code option still works either way.
-- **Spaces**: "Assign to Desktop" is unreliable across instances sharing a bundle ID; drag windows to Spaces manually and macOS remembers per session.
-- **Memory**: every instance is a full Electron app. The dashboard exists partly so you can see exactly what that costs.
-- **Show Window** raises all of an instance's windows (not one specific window). **Stack** moves each Claude Desktop instance's main window and needs the Accessibility permission (asked once, only if you use Stack).
-- **Running instances are all named "Claude"** in the menu bar, ⌘-Tab, and the running Dock icon — because every profile launches the real, unmodified `Claude.app`. The per-profile **badge** distinguishes the launcher icons, and **Show Window** raises a specific instance by PID. Giving each running app its own name would require a renamed copy of Claude.app per profile, which breaks its code signature, defeats auto-updates, and (verified) trips Electron's integrity checks — see [docs/branded-apps-spike.md](docs/branded-apps-spike.md). It's a deliberate trade-off of the zero-modification design.
-
-## Roadmap
-
-- [x] Per-profile icon badging (distinct Dock/Spotlight icon per account)
-- [x] Menu-bar quick switcher
-- [x] Keyboard profile switching (⌘⌥1–9 + optional global Hammerspoon recipe)
-- [x] Developer ID signing + notarization for friction-free public distribution (v0.6.0)
-- [x] Homebrew cask — `brew install --cask jyito/tap/claude-profiles` (v0.6.0)
-- [x] Sign-in link routing, Stack (side-by-side windows), tile-first window (v0.8.0)
-- [x] Native SwiftUI dashboard — split-view, hero trend charts, leak verdict, MenuBarExtra switcher (v0.7.0; replaces the AppleScriptObjC + WebView host)
-
-## Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md). Run `tests/run-tests.sh` before sending a PR — it runs anywhere, no Mac required for the bash/JS layers.
-
-## Attribution
-
-This project is Apache-2.0 licensed: use it freely, including commercially,
-with an explicit patent grant. Apache's Section 4(d) makes the [NOTICE](NOTICE)
-file travel with the code — redistributions and derivative works must carry
-its attribution notices forward. The NOTICE adds one human request on top:
-if you ship something substantially derived from this, credit the project
-and get in touch. Acknowledgment is the whole economy of open source.
+See [NOTICE](NOTICE).
 
 ## License
 
-[Apache-2.0](LICENSE)
+[Apache-2.0](LICENSE). Icons from [Reicon](https://reicon.dev) (MIT) — see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+If this saves you a few logouts a day, a ⭐ helps others find it.

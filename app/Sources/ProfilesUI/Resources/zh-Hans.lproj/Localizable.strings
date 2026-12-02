@@ -35,7 +35,7 @@
 "Cancel" = "取消";
 "Claude (default)" = "Claude（默认账号）";
 "Claude Code CLI not found on PATH — install it, then click Remote again." = "在 PATH 中找不到 Claude Code CLI。安装后，再点击「远程」。";
-"Claude Profiles needs Accessibility access to move Claude's windows. Turn it on in System Settings, Privacy & Security, Accessibility, then choose Stack again." = "Claude Profiles 需要辅助功能权限才能移动 Claude 窗口。请前往「系统设置 → 隐私与安全性 → 辅助功能」授权，再选择「排列窗口」。";
+"Claude & Codex Multi-Account needs Accessibility access to move Claude's windows. Turn it on in System Settings, Privacy & Security, Accessibility, then choose Stack again." = "Claude & Codex 多账号管理 需要辅助功能权限才能移动 Claude 窗口。请前往「系统设置 → 隐私与安全性 → 辅助功能」授权，再选择「排列窗口」。";
 "Cleanup" = "清理";
 "Clear Caches" = "清理缓存";
 "Clear Caches on Stopped" = "清理已停止账号的缓存";
@@ -85,10 +85,10 @@
 "live" = "运行中";
 "Logs" = "日志";
 "Long silent tasks can look idle — a quiet build or a paused prompt may be closed." = "长时间没有输出的任务可能会被视为空闲，例如静默构建或暂停的提示。";
-"macOS blocked Claude Profiles from controlling Claude. Allow it in System Settings, Privacy & Security, Automation, then Sign in again." = "macOS 已阻止 Claude Profiles 控制 Claude。请前往「系统设置 → 隐私与安全性 → 自动化」授权，再重新登录。";
+"macOS blocked Claude & Codex Multi-Account from controlling Claude. Allow it in System Settings, Privacy & Security, Automation, then Sign in again." = "macOS 已阻止 Claude & Codex 多账号管理 控制 Claude。请前往「系统设置 → 隐私与安全性 → 自动化」授权，再重新登录。";
 "macOS sends the browser login to only one running Claude, so %lld other instances close first. Restore reopens them, still signed in. (Turn on sign-in routing in Settings to skip this.)" = "macOS 只会把浏览器的登录链接交给一个正在运行的 Claude。其他 %lld 个实例会先关闭，之后可点「恢复」并沿用原登录状态。也可以在设置中开启登录链接转发。";
 "macOS sends the browser login to only one running Claude, so one other instance closes first. Restore reopens it, still signed in. (Turn on sign-in routing in Settings to skip this.)" = "macOS 只会把浏览器的登录链接交给一个正在运行的 Claude。另一个实例会先关闭，之后可点「恢复」并沿用原登录状态。也可以在设置中开启登录链接转发。";
-"Makes Claude Profiles the handler for claude:// links and forwards each login to the account you chose, so you never have to close the others. Turn it off to hand the links back to Claude. Links are passed straight through and never stored." = "让 Claude Profiles 处理 claude:// 链接，把登录传给你选的账号，其他窗口可以继续运行。关闭后由 Claude 处理。链接只用于即时转发。";
+"Makes Claude & Codex Multi-Account the handler for claude:// links and forwards each login to the account you chose, so you never have to close the others. Turn it off to hand the links back to Claude. Links are passed straight through and never stored." = "让 Claude & Codex 多账号管理 处理 claude:// 链接，把登录传给你选的账号，其他窗口可以继续运行。关闭后由 Claude 处理。链接只用于即时转发。";
 "Memory" = "内存";
 "MEMORY" = "内存";
 "MEMORY IN USE" = "内存占用";
