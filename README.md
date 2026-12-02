@@ -1,3 +1,5 @@
+<img src="docs/screenshots/app-icon.png" width="128" alt="应用图标" align="right">
+
 # Claude & Codex 多账号管理
 
 **简体中文** · [English](README.en.md)

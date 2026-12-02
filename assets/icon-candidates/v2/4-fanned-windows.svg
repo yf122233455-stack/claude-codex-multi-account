@@ -1,0 +1,23 @@
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2B2723"/><stop offset="1" stop-color="#161412"/></linearGradient>
+    <linearGradient id="or" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F39465"/><stop offset="1" stop-color="#D9603A"/></linearGradient>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+  <!-- three app windows fanned: gray, light, orange (front) -->
+  <g transform="rotate(-14 512 600)">
+    <rect x="292" y="330" width="440" height="330" rx="48" fill="#57524B"/>
+  </g>
+  <g transform="rotate(-2 512 600)">
+    <rect x="292" y="350" width="440" height="330" rx="48" fill="#ECE5DC"/>
+    <rect x="292" y="350" width="440" height="70" rx="48" fill="#D8CFC4"/>
+    <rect x="292" y="390" width="440" height="30" fill="#D8CFC4"/>
+  </g>
+  <g transform="rotate(10 512 640)">
+    <rect x="300" y="400" width="440" height="330" rx="48" fill="#000" opacity="0.25" transform="translate(8 16)"/>
+    <rect x="300" y="400" width="440" height="330" rx="48" fill="url(#or)"/>
+    <circle cx="355" cy="448" r="15" fill="#FFE2D2"/><circle cx="400" cy="448" r="15" fill="#FFE2D2"/><circle cx="445" cy="448" r="15" fill="#FFE2D2"/>
+    <path d="M370 545 L440 595 L370 645" fill="none" stroke="#FFFFFF" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="470" y1="650" x2="560" y2="650" stroke="#FFFFFF" stroke-width="30" stroke-linecap="round"/>
+  </g>
+</svg>

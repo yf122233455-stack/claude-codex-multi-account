@@ -1,10 +1,13 @@
 # App icon candidates
 
-> **Chosen: B (window stack).** It's baked and shipping — the source lives at
-> `assets/app-icon.svg` (rendered at full macOS-grid proportions) and
-> `scripts/make-icon.sh` regenerates the iconset. To switch to A or C, copy that
-> candidate's design into `app-icon.svg` at 1024 proportions and re-run the
-> script. The 160-unit files below are the original gallery sketches.
+> **Chosen (v0.11): `v2/1-cards-prompt-spark.svg`** — a charcoal card with a
+> terminal prompt stacked over a coral card with an original rounded four-point
+> sparkle. No Anthropic or OpenAI marks. It now lives at `assets/app-icon.svg`;
+> `scripts/make-icon.sh` regenerates the iconset. `v2/` holds the other three
+> options from that round (`compare.png` shows them at Dock sizes), and
+> `previous-window-stack-app-icon.svg` is the icon this replaced.
+>
+> The earlier round (A–C below) and its notes are kept for history.
 
 
 Three trademark-safe directions for the Claude Profiles app icon, in the

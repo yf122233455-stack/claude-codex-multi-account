@@ -1,3 +1,5 @@
+<img src="docs/screenshots/app-icon.png" width="128" alt="App icon" align="right">
+
 # Claude & Codex Multi-Account
 
 [简体中文](README.md) · **English**

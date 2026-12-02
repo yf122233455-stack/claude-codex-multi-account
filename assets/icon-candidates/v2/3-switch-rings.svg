@@ -1,0 +1,27 @@
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFF7F0"/><stop offset="1" stop-color="#F4E4D6"/></linearGradient>
+    <linearGradient id="or" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F08A5D"/><stop offset="1" stop-color="#D45A30"/></linearGradient>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+  <!-- two account discs -->
+  <circle cx="420" cy="470" r="190" fill="#1D1B18"/>
+  <circle cx="604" cy="554" r="190" fill="url(#or)"/>
+  <circle cx="604" cy="554" r="190" fill="none" stroke="#FFF7F0" stroke-width="22"/>
+  <!-- simple person glyphs (head + shoulders) -->
+  <clipPath id="c1"><circle cx="420" cy="470" r="190"/></clipPath>
+  <clipPath id="c2"><circle cx="604" cy="554" r="179"/></clipPath>
+  <g clip-path="url(#c1)">
+    <circle cx="400" cy="420" r="66" fill="#FFF7F0"/>
+    <path d="M280 640 C280 540 340 505 400 505 C460 505 520 540 520 640 Z" fill="#FFF7F0"/>
+  </g>
+  <g clip-path="url(#c2)">
+    <circle cx="604" cy="505" r="66" fill="#FFF7F0"/>
+    <path d="M484 725 C484 625 544 590 604 590 C664 590 724 625 724 725 Z" fill="#FFF7F0"/>
+  </g>
+  <!-- swap arrows -->
+  <path d="M250 760 Q330 840 440 820" fill="none" stroke="#1D1B18" stroke-width="28" stroke-linecap="round"/>
+  <path d="M415 790 L445 820 L410 848" fill="none" stroke="#1D1B18" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M780 270 Q700 190 590 210" fill="none" stroke="#D45A30" stroke-width="28" stroke-linecap="round"/>
+  <path d="M615 240 L585 210 L620 182" fill="none" stroke="#D45A30" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

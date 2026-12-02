@@ -1,0 +1,16 @@
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2A2622"/><stop offset="1" stop-color="#151311"/></linearGradient>
+    <linearGradient id="or" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F39465"/><stop offset="1" stop-color="#DA5F35"/></linearGradient>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+  <!-- back bubble (orange), tail bottom-right -->
+  <path d="M430 250 H740 A90 90 0 0 1 830 340 V540 A90 90 0 0 1 740 630 H735 L770 700 L665 630 H430 A90 90 0 0 1 340 540 V340 A90 90 0 0 1 430 250 Z" fill="url(#or)"/>
+  <circle cx="500" cy="440" r="30" fill="#FFF3EA"/>
+  <circle cx="585" cy="440" r="30" fill="#FFF3EA"/>
+  <circle cx="670" cy="440" r="30" fill="#FFF3EA"/>
+  <!-- front bubble (light), tail bottom-left -->
+  <path d="M284 450 H580 A90 90 0 0 1 670 540 V720 A90 90 0 0 1 580 810 H360 L255 870 L285 805 A90 90 0 0 1 194 720 V540 A90 90 0 0 1 284 450 Z" fill="#F6F1EB" stroke="#151311" stroke-width="16"/>
+  <path d="M290 580 L360 630 L290 680" fill="none" stroke="#1E1B18" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="395" y1="690" x2="480" y2="690" stroke="#DA5F35" stroke-width="30" stroke-linecap="round"/>
+</svg>
