@@ -78,7 +78,19 @@ Claude 桌面端和 Codex 应用**一次都只能登录一个账号**。手里�
 
 ## 安装
 
-用免费的 Xcode Command Line Tools 从源码构建，不需要完整的 Xcode：
+### 下载安装包（推荐）
+
+**[⬇ 下载最新版 DMG](https://github.com/yf122233455-stack/claude-codex-multi-account/releases/latest)**，打开后把 **Claude Profiles.app** 拖进「应用程序」。支持 Apple 芯片和 Intel Mac。
+
+> 第一次打开时 macOS 会提示「无法验证开发者」，因为应用没有经过 Apple 公证。放行方法：打开「系统设置 → 隐私与安全性」，点「仍要打开」。或者在终端运行：
+> ```bash
+> xattr -dr com.apple.quarantine "/Applications/Claude Profiles.app"
+> ```
+> 详见 [安装说明](docs/INSTALL.md)。
+
+### 从源码构建
+
+用免费的 Xcode Command Line Tools 构建，不需要完整的 Xcode：
 
 ```bash
 git clone https://github.com/yf122233455-stack/claude-codex-multi-account.git

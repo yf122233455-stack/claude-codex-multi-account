@@ -39,12 +39,32 @@ cp src/engine.sh             "$APP/Contents/Resources/engine.sh"
 cp src/badge-icon.applescript "$APP/Contents/Resources/badge-icon.applescript"
 chmod +x "$APP/Contents/MacOS/Profiles" "$APP/Contents/MacOS/ProfilesMemoryMCP" "$APP/Contents/MacOS/ProfilesStatusLine" "$APP/Contents/Resources/engine.sh"
 
+# UNIVERSAL=1: also build for Intel and merge each executable into a universal
+# (arm64 + x86_64) binary, then ad-hoc sign the bundle (lipo drops signatures).
+if [ "${UNIVERSAL:-0}" = "1" ] && [ "$(uname)" = "Darwin" ]; then
+    echo "==> Building the x86_64 slice (UNIVERSAL=1)"
+    ( cd app && swift build -c release --triple x86_64-apple-macosx14.0 --scratch-path .build-x86 )
+    X86="app/.build-x86/x86_64-apple-macosx/release"
+    [ -f "$X86/Profiles" ] || X86="app/.build-x86/out/Products/Release"
+    for exe in Profiles ProfilesMemoryMCP ProfilesStatusLine; do
+        lipo -create "$APP/Contents/MacOS/$exe" "$X86/$exe" -output "$APP/Contents/MacOS/$exe.universal"
+        mv "$APP/Contents/MacOS/$exe.universal" "$APP/Contents/MacOS/$exe"
+        chmod +x "$APP/Contents/MacOS/$exe"
+    done
+fi
+
 if command -v plutil >/dev/null 2>&1; then
     plutil -lint -s "$APP/Contents/Info.plist"
 fi
 
 if [ "$(uname)" = "Darwin" ] && command -v iconutil >/dev/null 2>&1 && [ -d assets/icon.iconset ]; then
     iconutil -c icns assets/icon.iconset -o "$APP/Contents/Resources/app.icns"
+fi
+
+# Ad-hoc signature over the whole bundle (no identity needed; sign.sh replaces it
+# with a Developer ID signature for notarized releases).
+if [ "$(uname)" = "Darwin" ] && command -v codesign >/dev/null 2>&1; then
+    codesign --force --deep --sign - "$APP" >/dev/null 2>&1 || true
 fi
 
 ( cd dist && zip -ryq Claude-Profiles.zip "Claude Profiles.app" )

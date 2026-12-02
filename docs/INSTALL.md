@@ -1,140 +1,31 @@
-# Claude Profiles — Install & Use (no Terminal needed)
+# 安装 / Install — Claude & Codex Multi-Account
 
-Run two or more Claude accounts (personal + business) side by side on your Mac.
-Each profile is its own Claude app in your Dock, permanently signed in.
+## 简体中文
 
-## Install (once, ~1 minute)
+1. 从 [Releases](https://github.com/yf122233455-stack/claude-codex-multi-account/releases/latest) 下载 `Claude-Codex-Multi-Account-*.dmg`。
+2. 打开 DMG，把 **Claude Profiles.app** 拖进「应用程序」文件夹。
+3. **第一次打开**：这个应用没有经过 Apple 公证（需要付费开发者账号），所以 macOS 会提示「无法验证开发者」。选一种方法放行，只需一次：
+   - **方法 A（推荐）**：双击打开，看到提示后点「完成」。然后打开「系统设置 → 隐私与安全性」，在页面下方点「仍要打开」，再确认一次。
+   - **方法 B（终端）**：
+     ```bash
+     xattr -dr com.apple.quarantine "/Applications/Claude Profiles.app"
+     ```
+     然后正常双击打开。
+4. 支持 macOS 14 及以上，Apple 芯片和 Intel Mac 都能用。
 
-1. **Open what you downloaded** and drag the app into **Applications**:
-   - **DMG:** double-click `Claude-Profiles.dmg`, then drag **Claude Profiles**
-     onto the **Applications** shortcut in the window.
-   - **Zip:** double-click it (Finder unpacks **Claude Profiles.app**), then drag
-     **Claude Profiles.app** into your **Applications** folder.
-2. **First launch.** Double-click **Claude Profiles**. Because it came from the
-   internet, macOS shows a one-time *"Claude Profiles is an app downloaded from the
-   Internet. Are you sure you want to open it?"* — click **Open**. The app is signed
-   with an Apple Developer ID and **notarized by Apple**, so you do *not* hit the
-   "unidentified developer / can't be opened" block. Every launch after is a plain
-   double-click.
+为什么安全：源码全部公开，应用不联网，也不读取任何登录凭证。想自己核对的话可以从源码构建（见 README）。
 
-   *(Releases before v0.6.0 were unsigned and needed System Settings → Privacy &
-   Security → Open Anyway on first launch. Grab the latest signed release instead.)*
+## English
 
-## Use
+1. Download `Claude-Codex-Multi-Account-*.dmg` from [Releases](https://github.com/yf122233455-stack/claude-codex-multi-account/releases/latest).
+2. Open the DMG and drag **Claude Profiles.app** to Applications.
+3. **First launch.** The app isn't notarized by Apple (that needs a paid developer account), so macOS says it can't verify the developer. Allow it once, either way:
+   - **Option A (recommended):** double-click the app and click "Done" on the warning. Then open System Settings → Privacy & Security, scroll down, click "Open Anyway", and confirm.
+   - **Option B (Terminal):**
+     ```bash
+     xattr -dr com.apple.quarantine "/Applications/Claude Profiles.app"
+     ```
+     Then open it normally.
+4. Works on macOS 14 or later, on both Apple silicon and Intel Macs.
 
-Open **Claude Profiles** (Dock, Spotlight, or Launchpad). It opens a **dashboard
-window** — a dark panel with one card per account.
-
-**Add an account.** Click **＋ New Profile** (top right), type a name like
-"Business", and click **Create Profile**. A new app called **Claude Business**
-appears in your Dock, Spotlight, Launchpad, and ~/Applications. Open it once and
-sign in to that account — from then on it stays signed in. Run as many profiles
-at once as you like; they never interfere with each other or your regular Claude.
-
-**Each profile is a card** showing its live state — running or stopped, CPU,
-memory, process count, terminals, and rolling sparklines (it refreshes every
-couple of seconds on its own; there's no Refresh button to press).
-
-- A **running** card has **Show Window** (raise that account's windows),
-  **Quit**, and **Force Quit**. A **stopped** card has **Open**.
-- **+ Details** expands the card in place: a *running* profile shows a live
-  **Terminals** table (device, command, idle time) with a per-row **Close** and a
-  **Throttle CPU** button; a *stopped* profile shows **Cleanup** tiers
-  (Caches / GPU / Logs / Everything).
-- **Remote** opens copy-paste SSH commands to reach that profile's **Claude
-  Code** session (the terminal agent) from another device — iPad, phone, laptop.
-  This is Claude Code in a terminal, *not* the Desktop chat window; see
-  [REMOTE.md](REMOTE.md) for setup (incl. Tailscale for off-network access).
-
-**Remove an account:** on a stopped card, click **Remove profile…**. It's a
-two-step confirm — the app is removed, but your saved sign-in is kept unless you
-explicitly **type DELETE** to erase it. Removing is always safe by default.
-
-Your regular **Claude (default)** instance also gets a card — **Show Window /
-Quit / Force Quit**, plus **Remote** and (while it's running) **+ Details** for
-its terminals — but its data folder is left untouched: it can't be cleaned or
-deleted from here.
-
-Tip: keep your regular Claude as your personal account and add profiles only for
-the extra accounts.
-
-*(Power users: `"Claude Profiles.app/Contents/MacOS/launcher" --classic` opens
-the old dialog-menu interface instead — used for scripting, and an automatic
-fallback if the window can't open on your macOS version.)*
-
-## Switch Codex accounts on macOS
-
-Open the **Claude Profiles + Codex** disk image. In the main app window, select
-**Codex Accounts**. The app's **Codex** menu also includes **Manage Codex
-Accounts**. Give each additional account a label, then open it to sign in through
-ChatGPT Desktop. Choose the
-account from the Codex menu on subsequent launches. **Current Codex
-installation** opens the original installation.
-
-Switching requests a normal desktop quit before opening the selected login.
-Wait for running work to finish before switching. The accounts use the same
-local Codex project and conversation storage and separate login directories.
-Cloud conversations stay with their original account. **Open Project Folder**
-in the Codex Accounts window opens an existing directory in the active Codex
-account, including when the project sidebar has not loaded. This community
-build was tested with the local app-server bundled in ChatGPT Desktop.
-
-## One thing to know about signing in
-
-When you sign in, your browser may try to open "Claude" — and macOS sometimes
-sends that to the wrong Claude window. If that happens, use the **copy code**
-option shown on the login page and paste the code into the profile's window.
-You only ever do this once per profile.
-
-## Privacy & security
-
-Claude Profiles never sees, stores, or transmits your passwords or tokens.
-Each profile is simply a separate data folder (`~/.claude-instances/…`) that
-Claude Desktop itself manages — exactly like two browser profiles. The apps it
-creates are plain launchers generated locally on your Mac.
-
-## Cleanup & maintenance
-
-The dashboard already shows live per-instance stats — running state, CPU,
-memory, process count, terminals, and disk — refreshing on its own every couple
-of seconds. To free space or calm a busy Mac:
-
-- **Per profile:** expand a *stopped* card with **+ Details** and clear a cache
-  tier — **Caches / GPU / Logs / Everything**. Only regenerable Electron caches
-  are deleted; your sign-in and settings are never touched, and running profiles
-  are skipped automatically.
-- **In bulk:** the **Cleanup** button (top bar) offers **Quit all profiles**,
-  **Clear caches on stopped profiles**, and an **Emergency Stop** that force-quits
-  every Claude instance at once. Sign-ins always survive.
-- **Automatic (opt-in):** **Settings** can auto-clear caches on stopped profiles
-  over a size limit and auto-close terminals idle past a threshold — both off by
-  default.
-
-## Telemetry: none
-
-This app collects no telemetry and makes no network connections — ever. The
-Activity dashboard computes everything locally on demand, and each profile
-keeps a small "last opened" history *inside its own folder on your Mac*
-(`.profile-activity`, last 50 launches), shown in the dashboard and deleted
-with the profile. Nothing is ever transmitted anywhere.
-
-## Making a DMG (for whoever distributes this)
-
-End users don't need this — the release pipeline builds the DMG automatically on
-every version tag. To build it yourself on a Mac, from the repo root run:
-
-```
-bash scripts/make-dmg.sh "/path/to/Claude Profiles.app"
-```
-
-It produces `Claude-Profiles.dmg`, a compressed drag-to-Applications image. An
-unsigned DMG hits the same one-time Gatekeeper prompt as the zip (see **Install**
-above); frictionless distribution needs an Apple Developer ID + notarization.
-
-## Your data & "telemetry"
-
-Claude Profiles collects **no telemetry** and makes **no network connections**
-— ever. The Activity dashboard's stats (launch counts, last-opened times) come
-from a small text file stored inside each profile's own folder on your Mac
-(`.profile-activity`, last 50 launches). It never leaves your machine, it's
-yours to read, and deleting it is harmless.
+Why it's safe: the full source is public, the app makes no network connections, and it never reads login credentials. To check for yourself, build from source (see the README).
