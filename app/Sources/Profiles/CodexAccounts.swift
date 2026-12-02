@@ -47,6 +47,8 @@ final class CodexAccounts {
     private static let legacyInstanceKey = "CodexAccountInstance"
     private static let homeKey = "CodexSharedStateLocation"
     private static let launchStatsKey = "CodexAccountLaunchStats"
+    private static let usageKey = "CodexAccountUsage"
+    private static let launchLogKey = "CodexSharedLaunchLog"
     private static let historyLen = 60
 
     /// Local-only launch stats per tile id (the "analytics" CLAUDE.md allows).
@@ -58,6 +60,13 @@ final class CodexAccounts {
     private(set) var cpuHistory: [String: [Double]] = [:]
     private(set) var memHistory: [String: [Double]] = [:]
     private var sampling = false
+
+    /// Last usage limits seen per tile id, kept so a stopped account still shows
+    /// where it stood. Read from Codex's own session files (see `CodexUsageReader`).
+    private(set) var usage: [String: CodexUsage] = [:]
+    private var usageReadAt = Date.distantPast
+    /// Starts of shared desktops (ours and any seen running), to credit usage events.
+    private var launchLog: [CodexLaunchMark] = []
 
     private let defaults: UserDefaults
     private let storage: CodexProfileStorage
@@ -89,6 +98,12 @@ final class CodexAccounts {
         launchStats = defaults.data(forKey: Self.launchStatsKey).flatMap {
             try? JSONDecoder().decode([String: LaunchStat].self, from: $0)
         } ?? [:]
+        usage = defaults.data(forKey: Self.usageKey).flatMap {
+            try? JSONDecoder().decode([String: CodexUsage].self, from: $0)
+        } ?? [:]
+        launchLog = defaults.data(forKey: Self.launchLogKey).flatMap {
+            try? JSONDecoder().decode([CodexLaunchMark].self, from: $0)
+        } ?? []
         // Bring existing shared accounts up to date with AGENTS.md / skills
         // (best effort; collisions are left untouched).
         for account in accounts where account.shared
@@ -148,7 +163,8 @@ final class CodexAccounts {
             let m = running[id] != nil ? live[id] : nil
             return CodexStat(id: id, name: name, running: running[id] != nil,
                              cpu: m?.cpu ?? 0, mem: m?.mem ?? 0, procs: m?.procs ?? 0,
-                             opens: l?.opens ?? 0, last: l?.last ?? "", shared: shared)
+                             opens: l?.opens ?? 0, last: l?.last ?? "", shared: shared,
+                             usage: usage[id])
         }
     }
 
@@ -157,6 +173,7 @@ final class CodexAccounts {
         guard !sampling else { return }
         sampling = true
         defer { sampling = false }
+        await refreshUsage()
         let running = runningByTile
         guard !running.isEmpty else { live = [:]; return }
         let table = await Task.detached { () -> ProcessTable in
@@ -182,6 +199,40 @@ final class CodexAccounts {
             if memHistory[id]!.count > Self.historyLen { memHistory[id]!.removeFirst(memHistory[id]!.count - Self.historyLen) }
         }
         live = next
+    }
+
+    /// Re-read usage limits at most every 15 s (a few file tails, off the main thread).
+    private func refreshUsage() async {
+        guard Date().timeIntervalSince(usageReadAt) >= 15 else { return }
+        usageReadAt = Date()
+        let shared = CodexUsageReader(home: storage.sharedHome)
+        let separate = accounts.filter { !$0.shared }.map {
+            ($0.id.uuidString, CodexUsageReader(home: storage.profileHome($0.id)))
+        }
+        let read = await Task.detached { () -> (CodexUsage?, [(String, CodexUsage)]) in
+            (shared.latest(), separate.compactMap { id, reader in reader.latest().map { (id, $0) } })
+        }.value
+        var next = usage
+        func keep(_ id: String, _ u: CodexUsage) {
+            if let old = next[id], old.observedAt >= u.observedAt { return }
+            next[id] = u
+        }
+        // Note every shared desktop seen running (also ones opened outside this app).
+        var log = launchLog
+        for (id, app) in runningShared {
+            if let since = app.launchDate { log = codexRecordLaunch(CodexLaunchMark(id: id, since: since), in: log) }
+        }
+        if log != launchLog {
+            launchLog = log
+            defaults.set(try? JSONEncoder().encode(log), forKey: Self.launchLogKey)
+        }
+        // The shared sessions folder: credit the shared account running at the time.
+        if let u = read.0 { keep(codexUsageOwner(of: u, launches: launchLog), u) }
+        for (id, u) in read.1 { keep(id, u) }
+        if next != usage {
+            usage = next
+            defaults.set(try? JSONEncoder().encode(usage), forKey: Self.usageKey)
+        }
     }
 
     private func recordLaunch(_ id: String) {
@@ -411,6 +462,9 @@ final class CodexAccounts {
         defaults.set(try? JSONEncoder().encode(launchStats), forKey: Self.launchStatsKey)
         cpuHistory.removeValue(forKey: tileID)
         memHistory.removeValue(forKey: tileID)
+        if usage.removeValue(forKey: tileID) != nil {
+            defaults.set(try? JSONEncoder().encode(usage), forKey: Self.usageKey)
+        }
         instances.removeAll { $0.accountID == account.id }
         saveInstances()
         return true

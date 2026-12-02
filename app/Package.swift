@@ -12,6 +12,8 @@ let package = Package(
         .executableTarget(name: "Profiles", dependencies: ["ProfilesCore", "ProfilesUI"]),
         // The shared-memory MCP server, shipped inside the app bundle.
         .executableTarget(name: "ProfilesMemoryMCP", dependencies: ["ProfilesCore"]),
+        // Claude Code's status line for each Claude profile (saves its usage limits).
+        .executableTarget(name: "ProfilesStatusLine", dependencies: ["ProfilesCore"]),
         .executableTarget(name: "ProfilesCoreTests", dependencies: ["ProfilesCore", "XCTest"]),
         .executableTarget(name: "ProfilesSnapshotTests", dependencies: ["ProfilesCore", "ProfilesUI", "XCTest"]),
     ]

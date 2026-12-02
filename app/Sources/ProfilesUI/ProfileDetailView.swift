@@ -83,6 +83,34 @@ public struct ProfileDetailView: View {
         self.onAction = onAction
     }
 
+    @Environment(\.claudeUsage) private var claudeUsage
+
+    /// Claude usage limits, as this profile's Claude Code status line last saw them.
+    private var usageCard: some View {
+        let u = claudeUsage[stat.effSlug]
+        return VStack(alignment: .leading, spacing: Theme.Space.md) {
+            HStack(spacing: 6) {
+                Text(L10n.text("Usage limits")).eyebrow()
+                Spacer(minLength: 4)
+                if let u {
+                    Text(L10n.format("as of %@", Self.observed(u.observedAt)))
+                        .font(.system(size: 11))
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.text3)
+                }
+            }
+            CodexUsageView(usage: u, emptyText: L10n.text("Usage appears after you use Claude Code with this profile (its status line records the limits)."))
+        }
+        .cardChrome()
+    }
+
+    private static func observed(_ d: Date) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "M/d HH:mm"
+        return f.string(from: d)
+    }
+
     private var content: some View {
         VStack(alignment: .leading, spacing: Theme.Space.xl) {
             header
@@ -97,6 +125,8 @@ public struct ProfileDetailView: View {
                 statStrip
                     .entrance(3)
             }
+            usageCard
+                .entrance(3)
             InstanceSections(
                 stat: stat,
                 terminals: terminals,

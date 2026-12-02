@@ -37,6 +37,18 @@ enum TerminalLauncher {
 final class ClaudeCodeLauncher {
     private let storage = ClaudeCodeStorage.standard
     private(set) var projects: [CodexProjectItem] = []
+    /// Claude usage limits by profile slug, as each profile's status line saved them.
+    private(set) var usage: [String: CodexUsage] = [:]
+    /// Profiles whose Claude Code already has its own status line (left alone, so
+    /// no usage numbers for them).
+    private(set) var foreignStatusLine: Set<String> = []
+
+    /// The bundled status-line helper next to the app binary.
+    static var statusHelper: String? {
+        guard let exe = Bundle.main.executableURL else { return nil }
+        let path = exe.deletingLastPathComponent().appendingPathComponent(ClaudeStatusLine.helperName).path
+        return FileManager.default.isExecutableFile(atPath: path) ? path : nil
+    }
 
     func refreshProjects() {
         projects = storage.recentProjects().map { CodexProjectItem(path: $0.path, name: $0.lastPathComponent) }
@@ -45,7 +57,33 @@ final class ClaudeCodeLauncher {
     /// Link every profile's records up front, so Remote sessions share history too.
     /// Conflicts are left untouched (reported when that profile is opened).
     func prepareAll(_ slugs: [String]) {
-        for slug in slugs { try? storage.prepare(slug) }
+        for slug in slugs {
+            try? storage.prepare(slug)
+            installStatusLine(slug)
+        }
+        refreshUsage(slugs)
+    }
+
+    /// Point the profile's Claude Code status line at the bundled helper (only in
+    /// `~/.claude-code-instances/<slug>`; a status line of the user's own is kept).
+    private func installStatusLine(_ slug: String) {
+        guard let helper = Self.statusHelper else { return }
+        let dir = storage.profileHome(slug)
+        guard FileManager.default.fileExists(atPath: dir.path) else { return }
+        if (try? ClaudeStatusLine.apply(enabled: true, helper: helper, configDir: dir)) == .foreign {
+            foreignStatusLine.insert(slug)
+        } else {
+            foreignStatusLine.remove(slug)
+        }
+    }
+
+    /// Re-read the saved limits (tiny files, one per profile).
+    func refreshUsage(_ slugs: [String]) {
+        var next: [String: CodexUsage] = [:]
+        for slug in slugs {
+            if let u = ClaudeStatusLine.read(in: storage.profileHome(slug)) { next[slug] = u }
+        }
+        if next != usage { usage = next }
     }
 
     func open(slug: String, name: String, folder: URL?) async {

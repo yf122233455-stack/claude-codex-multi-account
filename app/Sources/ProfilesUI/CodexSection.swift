@@ -208,6 +208,7 @@ public struct CodexCardView: View {
                 MetricWell(icon: .memory, label: L10n.text("Memory"), value: formatMemoryMB(stat.mem),
                            series: mem.isEmpty ? [stat.mem] : mem, tint: Theme.memLine)
             }
+            CodexUsageView(usage: stat.usage, compact: true)
             HStack(spacing: 6) {
                 Icon(stat.shared ? .handles : .stack, size: 12)
                 Text(storageText)
@@ -231,6 +232,7 @@ public struct CodexCardView: View {
                 .init(.play, L10n.text("Opened"), "\(stat.opens)×"),
                 .init(.clock, L10n.text("Last opened"), stat.last.isEmpty ? "—" : stat.last),
             ])
+            if stat.usage != nil { CodexUsageView(usage: stat.usage, compact: true) }
             Spacer(minLength: 0)
             footer
         }

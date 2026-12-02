@@ -47,6 +47,8 @@ public struct CodexDetailView: View {
             } else {
                 notRunningNote
             }
+            usageCard
+                .entrance(3)
             statStrip
                 .entrance(3)
             aboutCard
@@ -80,6 +82,33 @@ public struct CodexDetailView: View {
         let delta = last - first
         if abs(delta) < 1 { return L10n.format("flat over %llds", mem.count * 2) }
         return L10n.format("%@%@ over %llds", delta > 0 ? "+" : "−", formatMemoryMB(abs(delta)), mem.count * 2)
+    }
+
+    // MARK: Usage limits
+
+    private var usageCard: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.md) {
+            HStack(spacing: 6) {
+                Text(L10n.text("Usage limits")).eyebrow()
+                Spacer(minLength: 4)
+                if let u = stat.usage {
+                    Text([u.plan.map { $0.capitalized }, L10n.format("as of %@", Self.observed(u.observedAt))]
+                        .compactMap { $0 }.joined(separator: " · "))
+                        .font(.system(size: 11))
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.text3)
+                }
+            }
+            CodexUsageView(usage: stat.usage)
+        }
+        .cardChrome()
+    }
+
+    private static func observed(_ d: Date) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "M/d HH:mm"
+        return f.string(from: d)
     }
 
     // MARK: Header

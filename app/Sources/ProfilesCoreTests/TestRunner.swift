@@ -50,6 +50,8 @@ struct ProfilesCoreTestsMain {
         await runSuite("ClaudeCodeStorageTests", ClaudeCodeStorageTests.allTests, &tally)
         await runSuite("SharedMemoryTests", SharedMemoryTests.allTests, &tally)
         await runSuite("CodexModeTests", CodexModeTests.allTests, &tally)
+        await runSuite("CodexUsageTests", CodexUsageTests.allTests, &tally)
+        await runSuite("ClaudeStatusLineTests", ClaudeStatusLineTests.allTests, &tally)
         print("Executed \(tally.passed + tally.failed) tests, with \(tally.failed) failures")
         exit(tally.failed == 0 ? 0 : 1)
     }

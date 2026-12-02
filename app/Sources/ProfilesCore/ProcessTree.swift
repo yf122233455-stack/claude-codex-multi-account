@@ -77,10 +77,14 @@ public struct CodexStat: Identifiable, Sendable, Equatable {
     /// time (opening another switches). Separate: own chats + projects, can run
     /// alongside any other account. The stock installation is always shared.
     public let shared: Bool
+    /// The usage limits Codex last recorded for this account (nil = none seen yet).
+    public let usage: CodexUsage?
 
     public init(id: String, name: String, running: Bool, cpu: Double = 0, mem: Double = 0,
-                procs: Int = 0, opens: Int = 0, last: String = "", shared: Bool = true) {
+                procs: Int = 0, opens: Int = 0, last: String = "", shared: Bool = true,
+                usage: CodexUsage? = nil) {
         self.shared = shared
+        self.usage = usage
         self.id = id
         self.name = name
         self.running = running

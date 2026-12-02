@@ -90,9 +90,15 @@ public struct ClaudeCompactRow: View {
 
     private var idSlug: String { stat.isDefault ? "default" : stat.effSlug }
 
+    @Environment(\.claudeUsage) private var claudeUsage
+
     private var subtitle: String {
-        if stat.isDefault { return L10n.text("Stopped · default instance is protected") }
+        let usage = CodexUsageView.summary(claudeUsage[stat.effSlug])
+        if stat.isDefault {
+            return ([L10n.text("Stopped · default instance is protected")] + [usage].compactMap { $0 }).joined(separator: " · ")
+        }
         var parts = [L10n.text("Stopped"), formatDiskMB(stat.disk)]
+        if let usage { parts.append(usage) }
         if !stat.last.isEmpty { parts.append(L10n.format("last %@", stat.last)) }
         return parts.joined(separator: " · ")
     }
@@ -142,6 +148,7 @@ public struct CodexCompactRow: View {
     private var subtitle: String {
         var parts = [L10n.text("Not running"),
                      stat.shared ? L10n.text("Shares chats & projects · switches") : L10n.text("Own chats & projects · runs alongside")]
+        if let usage = CodexUsageView.summary(stat.usage) { parts.append(usage) }
         if !stat.last.isEmpty { parts.append(L10n.format("last %@", stat.last)) }
         return parts.joined(separator: " · ")
     }

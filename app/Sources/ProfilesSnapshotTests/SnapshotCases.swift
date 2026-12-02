@@ -109,10 +109,17 @@ enum SnapshotCases {
                 .frame(width: 1080, height: 860)
         })
         // Codex — stock install running (with live metrics), two named logins.
+        let seen = Date(timeIntervalSince1970: 1_781_000_000)
+        func usage(_ five: Double, _ week: Double) -> CodexUsage {
+            CodexUsage(primary: .init(usedPercent: five, windowMinutes: 300, resetsAt: seen.addingTimeInterval(2 * 3600 + 25 * 60)),
+                       secondary: .init(usedPercent: week, windowMinutes: 10080, resetsAt: seen.addingTimeInterval(3 * 86400)),
+                       plan: "plus", observedAt: seen)
+        }
         let codexStats = [
             CodexStat(id: CodexStat.stockID, name: "Current Codex installation", running: true,
-                      cpu: 31.5, mem: 860, procs: 9, opens: 41, last: "2026-06-21"),
-            CodexStat(id: "A", name: "Work", running: false, opens: 17, last: "2026-06-20", shared: false),
+                      cpu: 31.5, mem: 860, procs: 9, opens: 41, last: "2026-06-21", usage: usage(12, 76)),
+            CodexStat(id: "A", name: "Work", running: false, opens: 17, last: "2026-06-20", shared: false,
+                      usage: usage(3, 94)),
             CodexStat(id: "B", name: "Personal", running: false, opens: 3, last: "2026-06-11"),
         ]
         let codexModel = CodexSectionModel(stats: codexStats,
@@ -167,6 +174,12 @@ enum SnapshotCases {
                              codex: codexModel, page: .claude)
                 .environment(\.claudeCode, ClaudeCodeActions(projects: [], open: { _, _ in }, chooseFolder: { _ in }))
                 .frame(width: 980, height: 620)
+        })
+        cases.append(SnapshotCase("page-claude-usage", size: CGSize(width: 1080, height: 1100), tolerance: 0.01) {
+            DashboardContent(profiles: Fixtures.all, cards: cards, scrolls: false, codex: codexModel, page: .claude)
+                .environment(\.claudeCode, ClaudeCodeActions(projects: [], open: { _, _ in }, chooseFolder: { _ in }))
+                .environment(\.claudeUsage, ["default": usage(41, 63), "research": usage(93, 88), "business": usage(8, 22)])
+                .frame(width: 1080, height: 1100)
         })
         cases.append(SnapshotCase("shell-codex", size: CGSize(width: 1200, height: 860), tolerance: 0.01) { shell(.codex) })
         // The cool palette.

@@ -98,6 +98,15 @@ public struct ProfileCardView: View {
 
     // MARK: Variant routing
 
+    @Environment(\.claudeUsage) private var claudeUsage
+
+    /// The profile's Claude usage limits, when its Claude Code has recorded some.
+    @ViewBuilder private var usageBars: some View {
+        if let u = claudeUsage[stat.effSlug] {
+            CodexUsageView(usage: u, compact: true, emptyText: nil)
+        }
+    }
+
     @ViewBuilder private var content: some View {
         if stat.isDefault {
             if stat.running { defaultContent } else { defaultStoppedContent }
@@ -139,6 +148,7 @@ public struct ProfileCardView: View {
     private var runningContent: some View {
         VStack(alignment: .leading, spacing: Theme.Space.md) {
             metricRow
+            usageBars
             HandleGauge(used: stat.ptmx, max: stat.ptmxMax, state: state)
             Spacer(minLength: 0)
             CardFooter {
@@ -187,6 +197,7 @@ public struct ProfileCardView: View {
                 .init(.play, L10n.text("Opened"), "\(stat.opens)×"),
                 .init(.clock, L10n.text("Last launch"), stat.last.isEmpty ? "—" : stat.last),
             ])
+            usageBars
             Spacer(minLength: 0)
             CardFooter {
                 openButton
@@ -236,6 +247,7 @@ public struct ProfileCardView: View {
     private var defaultContent: some View {
         VStack(alignment: .leading, spacing: Theme.Space.md) {
             metricRow
+            usageBars
             // Structurally no disk / clean tiers / badge / leak-RESTART — the
             // restricted default contract (CLAUDE.md §5).
             defaultLeakLine
@@ -263,6 +275,7 @@ public struct ProfileCardView: View {
                     .font(.system(size: 11))
             }
             .foregroundStyle(Theme.text2)
+            usageBars
             Spacer(minLength: 0)
             CardFooter {
                 openButton
