@@ -95,8 +95,27 @@ public struct NewCodexAccountSheet: View {
     }
 
     private func modeOption(shared value: Bool, title: String, detail: String) -> some View {
-        let selected = shared == value
-        return Button { shared = value } label: {
+        StorageModeOption(selected: shared == value, title: title, detail: detail) { shared = value }
+    }
+}
+
+/// One choice in a "shared or separate" picker: a radio dot, a title and a line
+/// of detail, on a glass panel that tints when selected.
+public struct StorageModeOption: View {
+    let selected: Bool
+    let title: String
+    let detail: String
+    let action: () -> Void
+
+    public init(selected: Bool, title: String, detail: String, action: @escaping () -> Void) {
+        self.selected = selected
+        self.title = title
+        self.detail = detail
+        self.action = action
+    }
+
+    public var body: some View {
+        Button(action: action) {
             HStack(alignment: .top, spacing: Theme.Space.md) {
                 Circle()
                     .strokeBorder(selected ? Theme.accent : Theme.hairlineLit, lineWidth: selected ? 5 : 1.5)
@@ -122,6 +141,5 @@ public struct NewCodexAccountSheet: View {
         }
         .buttonStyle(.plain)
         .pointerCursor()
-        .accessibilityIdentifier("codex-new-mode-\(value ? "shared" : "separate")")
     }
 }

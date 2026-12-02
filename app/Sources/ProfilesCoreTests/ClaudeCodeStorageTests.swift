@@ -9,6 +9,10 @@ final class ClaudeCodeStorageTests: XCTestCase {
         ("testConflictLeavesProfileUntouched", testConflictLeavesProfileUntouched),
         ("testRecentProjectsNewestFirst", testRecentProjectsNewestFirst),
         ("testClaudeCommandScript", testClaudeCommandScript),
+        ("testSeparateDropsLinksKeepsShared", testSeparateDropsLinksKeepsShared),
+        ("testSharedRefusedWithOwnHistory", testSharedRefusedWithOwnHistory),
+        ("testSharedWhenEmpty", testSharedWhenEmpty),
+        ("testRecentProjectsInSeparateHome", testRecentProjectsInSeparateHome),
     ]
 
     private func makeStorage() throws -> (ClaudeCodeStorage, URL) {
@@ -94,5 +98,55 @@ final class ClaudeCodeStorageTests: XCTestCase {
         // Anything but a plain command name falls back to codex (no injection).
         XCTAssertTrue(CodexTerminalScript.make(title: "t", directory: "/", environment: [], missingMessage: "m",
                                                command: "rm -rf ~").contains("\ncodex\n"))
+    }
+
+    func testSeparateDropsLinksKeepsShared() async throws {
+        let (s, root) = try makeStorage(); defer { try? FileManager.default.removeItem(at: root) }
+        let fs = FileManager.default
+        try s.prepare("work")
+        try Data("x".utf8).write(to: s.sharedHome.appendingPathComponent("projects/a.jsonl"))
+        try s.makeIsolated("work")
+        for item in ["projects", "file-history", "history.jsonl"] {
+            XCTAssertFalse(fs.fileExists(atPath: s.profileHome("work").appendingPathComponent(item).path))
+        }
+        XCTAssertTrue(fs.fileExists(atPath: s.sharedHome.appendingPathComponent("projects/a.jsonl").path))
+    }
+
+    func testSharedRefusedWithOwnHistory() async throws {
+        let (s, root) = try makeStorage(); defer { try? FileManager.default.removeItem(at: root) }
+        let fs = FileManager.default
+        try s.prepareIsolated("work")
+        let own = s.profileHome("work").appendingPathComponent("projects")
+        try fs.createDirectory(at: own, withIntermediateDirectories: true)
+        try Data("mine".utf8).write(to: own.appendingPathComponent("b.jsonl"))
+        do {
+            try s.makeShared("work")
+            XCTFail("should refuse")
+        } catch {
+            XCTAssertEqual(error as? ClaudeCodeStorage.StorageError, .hasOwnHistory)
+        }
+        XCTAssertNil(try? fs.destinationOfSymbolicLink(atPath: own.path))
+        XCTAssertTrue(fs.fileExists(atPath: own.appendingPathComponent("b.jsonl").path))
+    }
+
+    func testSharedWhenEmpty() async throws {
+        let (s, root) = try makeStorage(); defer { try? FileManager.default.removeItem(at: root) }
+        let fs = FileManager.default
+        try s.prepareIsolated("work")
+        try fs.createDirectory(at: s.profileHome("work").appendingPathComponent("projects"), withIntermediateDirectories: true)
+        try s.makeShared("work")
+        XCTAssertEqual(try fs.destinationOfSymbolicLink(atPath: s.profileHome("work").appendingPathComponent("projects").path),
+                       s.sharedHome.appendingPathComponent("projects").path)
+    }
+
+    func testRecentProjectsInSeparateHome() async throws {
+        let (s, root) = try makeStorage(); defer { try? FileManager.default.removeItem(at: root) }
+        try s.prepareIsolated("work")
+        let folder = root.appendingPathComponent("proj")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let line = "{\"project\":\"" + folder.path + "\"}\n"
+        try Data(line.utf8).write(to: s.profileHome("work").appendingPathComponent("history.jsonl"))
+        XCTAssertEqual(s.recentProjects(in: s.profileHome("work")).map(\.path), [folder.path])
+        XCTAssertTrue(s.recentProjects().isEmpty)
     }
 }

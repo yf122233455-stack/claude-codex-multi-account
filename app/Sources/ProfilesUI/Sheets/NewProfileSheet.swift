@@ -7,7 +7,7 @@ import ProfilesCore
 /// so the chosen color is no surprise. Pure view — `onCreate(name)` / `onCancel()`
 /// closures; the scene owns the engine `create` call.
 public struct NewProfileSheet: View {
-    let onCreate: (String) -> Void
+    let onCreate: (String, Bool) -> Void
     let onCancel: () -> Void
     /// Snapshot-only: a fixed typed value so the golden renders a populated preview
     /// (the native `TextField` paints empty under `ImageRenderer`).
@@ -16,8 +16,11 @@ public struct NewProfileSheet: View {
     @Environment(\.snapshotMode) private var snapshotMode
     @State private var text = ""
 
+    /// Claude Code conversations: shared with `~/.claude` (default) or the profile's own.
+    @State private var shared = true
+
     public init(snapshotText: String? = nil,
-                onCreate: @escaping (String) -> Void,
+                onCreate: @escaping (String, Bool) -> Void,
                 onCancel: @escaping () -> Void) {
         self.snapshotText = snapshotText
         self.onCreate = onCreate
@@ -67,6 +70,14 @@ public struct NewProfileSheet: View {
                 Text(L10n.text("Use letters or numbers — they form the profile’s id."))
                     .font(.system(size: 11))
                     .foregroundStyle(Theme.text3)
+            }
+
+            VStack(alignment: .leading, spacing: Theme.Space.sm) {
+                Text(L10n.text("Claude Code conversations")).eyebrow()
+                StorageModeOption(selected: shared, title: L10n.text("Shared"),
+                                  detail: L10n.text("claude --resume in this profile lists every Claude Code conversation on this Mac.")) { shared = true }
+                StorageModeOption(selected: !shared, title: L10n.text("Separate"),
+                                  detail: L10n.text("This profile's Claude Code keeps its own conversations, apart from your other accounts.")) { shared = false }
             }
 
             buttonRow
@@ -119,7 +130,7 @@ public struct NewProfileSheet: View {
                     .textFieldStyle(.plain)
                     .font(.system(size: 14))
                     .foregroundStyle(Theme.text)
-                    .onSubmit { if canCreate { onCreate(trimmed) } }
+                    .onSubmit { if canCreate { onCreate(trimmed, shared) } }
             }
         }
         .padding(.horizontal, Theme.Space.md)
@@ -146,7 +157,7 @@ public struct NewProfileSheet: View {
                 .keyboardShortcut(.cancelAction)
                 .accessibilityIdentifier("newprofile-cancel")
 
-            Button { if canCreate { onCreate(trimmed) } } label: { Text(L10n.text("Create Profile")) }
+            Button { if canCreate { onCreate(trimmed, shared) } } label: { Text(L10n.text("Create Profile")) }
                 .buttonStyle(PillButtonStyle(.prominentCoral))
                 .keyboardShortcut(.defaultAction)
                 .disabled(!canCreate)

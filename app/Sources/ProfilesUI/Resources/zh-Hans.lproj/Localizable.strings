@@ -353,3 +353,9 @@
 "%lldh" = "%lld 小时";
 "as of %@" = "更新于 %@";
 "Usage appears after you use Claude Code with this profile (its status line records the limits)." = "在这个账号里用过一次 Claude Code 后显示额度（由 Claude Code 的状态栏记录）。";
+"Claude Code conversations" = "Claude Code 对话记录";
+"claude --resume in this profile lists every Claude Code conversation on this Mac." = "在这个账号里 claude --resume 能看到这台 Mac 上所有 Claude Code 对话。";
+"This profile's Claude Code keeps its own conversations, apart from your other accounts." = "这个账号的 Claude Code 使用自己的对话记录，和其他账号分开。";
+"Shared: claude --resume in this profile lists every Claude Code conversation on this Mac. Its login stays its own." = "共享：在这个账号里 claude --resume 能看到这台 Mac 上所有 Claude Code 对话，登录仍是这个账号自己的。";
+"Separate: this profile's Claude Code keeps its own conversations and project list. Your shared conversations are untouched." = "独立：这个账号的 Claude Code 使用自己的对话记录和项目列表，共享的对话保持不变。";
+"This profile's Claude Code already has its own conversations, so it can't share the common ones." = "这个账号的 Claude Code 已经有自己的对话记录，不能改为共享。";

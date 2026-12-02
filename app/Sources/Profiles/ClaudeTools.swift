@@ -37,6 +37,36 @@ enum TerminalLauncher {
 final class ClaudeCodeLauncher {
     private let storage = ClaudeCodeStorage.standard
     private(set) var projects: [CodexProjectItem] = []
+    private static let separateKey = "ClaudeCodeSeparateProfiles"
+    /// Profiles whose Claude Code keeps its own conversations (the rest share
+    /// `~/.claude`). Stored as slugs; default = shared.
+    private(set) var separate: Set<String> =
+        Set(UserDefaults.standard.stringArray(forKey: "ClaudeCodeSeparateProfiles") ?? [])
+    /// Recent projects of each separate profile (its own history).
+    private(set) var separateProjects: [String: [CodexProjectItem]] = [:]
+
+    func isShared(_ slug: String) -> Bool { !separate.contains(slug) }
+
+    func projects(for slug: String) -> [CodexProjectItem] {
+        isShared(slug) ? projects : (separateProjects[slug] ?? [])
+    }
+
+    /// Switch one profile's Claude Code between shared and separate records.
+    /// Returns an error message, or nil on success.
+    @discardableResult
+    func setShared(_ shared: Bool, slug: String) -> String? {
+        do {
+            if shared { try storage.makeShared(slug) } else { try storage.makeIsolated(slug) }
+        } catch ClaudeCodeStorage.StorageError.hasOwnHistory {
+            return L10n.text("This profile's Claude Code already has its own conversations, so it can't share the common ones.")
+        } catch {
+            return error.localizedDescription
+        }
+        if shared { separate.remove(slug) } else { separate.insert(slug) }
+        UserDefaults.standard.set(Array(separate).sorted(), forKey: Self.separateKey)
+        refreshProjects()
+        return nil
+    }
     /// Claude usage limits by profile slug, as each profile's status line saved them.
     private(set) var usage: [String: CodexUsage] = [:]
     /// Profiles whose Claude Code already has its own status line (left alone, so
@@ -51,14 +81,18 @@ final class ClaudeCodeLauncher {
     }
 
     func refreshProjects() {
-        projects = storage.recentProjects().map { CodexProjectItem(path: $0.path, name: $0.lastPathComponent) }
+        func items(_ urls: [URL]) -> [CodexProjectItem] { urls.map { CodexProjectItem(path: $0.path, name: $0.lastPathComponent) } }
+        projects = items(storage.recentProjects())
+        var own: [String: [CodexProjectItem]] = [:]
+        for slug in separate { own[slug] = items(storage.recentProjects(in: storage.profileHome(slug))) }
+        separateProjects = own
     }
 
     /// Link every profile's records up front, so Remote sessions share history too.
     /// Conflicts are left untouched (reported when that profile is opened).
     func prepareAll(_ slugs: [String]) {
         for slug in slugs {
-            try? storage.prepare(slug)
+            if isShared(slug) { try? storage.prepare(slug) } else { try? storage.prepareIsolated(slug) }
             installStatusLine(slug)
         }
         refreshUsage(slugs)
@@ -88,7 +122,7 @@ final class ClaudeCodeLauncher {
 
     func open(slug: String, name: String, folder: URL?) async {
         do {
-            try storage.prepare(slug)
+            if isShared(slug) { try storage.prepare(slug) } else { try storage.prepareIsolated(slug) }
         } catch ClaudeCodeStorage.StorageError.conflict(let item) {
             TerminalLauncher.alert(L10n.text("Claude Code history wasn't linked"),
                                    L10n.format("This profile already has its own %@ with the same names as your shared history, so it was left as is. Claude Code still opens with this account.", item))

@@ -21,6 +21,9 @@ public struct ClaudeCodeStorage {
         /// A profile already holds records that would collide with the shared ones;
         /// nothing was changed for that item.
         case conflict(String)
+        /// A separate profile already has its own conversations; sharing would mix
+        /// two histories, so the switch is refused (nothing changed).
+        case hasOwnHistory
     }
 
     public init(sharedHome: URL, instancesRoot: URL) {
@@ -109,10 +112,55 @@ public struct ClaudeCodeStorage {
         try fs.createSymbolicLink(at: link, withDestinationURL: target)
     }
 
+    // MARK: Separate profiles
+
+    static var linkedItems: [String] { sharedDirectories + sharedFiles }
+
+    /// A separate profile keeps its conversations in its own config dir.
+    public func prepareIsolated(_ slug: String) throws {
+        try FileManager.default.createDirectory(at: profileHome(slug), withIntermediateDirectories: true,
+                                                attributes: [.posixPermissions: 0o700])
+    }
+
+    /// Shared → separate: drop only the links into `~/.claude` (the shared
+    /// conversations stay where they are, with the other profiles).
+    public func makeIsolated(_ slug: String) throws {
+        let fs = FileManager.default
+        let home = profileHome(slug)
+        for item in Self.linkedItems {
+            let path = home.appendingPathComponent(item).path
+            if let dest = try? fs.destinationOfSymbolicLink(atPath: path),
+               dest == sharedHome.appendingPathComponent(item).path {
+                try fs.removeItem(atPath: path)
+            }
+        }
+        try prepareIsolated(slug)
+    }
+
+    /// Separate → shared: allowed only while the profile has no conversations of
+    /// its own (empty folders / files are fine); then link like any shared profile.
+    public func makeShared(_ slug: String) throws {
+        let fs = FileManager.default
+        let home = profileHome(slug)
+        for item in Self.linkedItems {
+            let url = home.appendingPathComponent(item)
+            if (try? fs.destinationOfSymbolicLink(atPath: url.path)) != nil { continue }
+            var isDir: ObjCBool = false
+            guard fs.fileExists(atPath: url.path, isDirectory: &isDir) else { continue }
+            let empty = isDir.boolValue
+                ? ((try? fs.contentsOfDirectory(atPath: url.path))?.filter { $0 != ".DS_Store" }.isEmpty ?? false)
+                : (((try? fs.attributesOfItem(atPath: url.path)[.size] as? Int) ?? 1) == 0)
+            guard empty else { throw StorageError.hasOwnHistory }
+            try fs.removeItem(at: url)
+        }
+        try prepare(slug)
+    }
+
     /// Recently used project folders, newest first, from `history.jsonl`'s
     /// `project` field (only folders that still exist). Reads the tail only.
-    public func recentProjects(limit: Int = 8) -> [URL] {
-        let url = sharedHome.appendingPathComponent("history.jsonl")
+    /// `home` defaults to the shared `~/.claude`; pass a separate profile's dir.
+    public func recentProjects(limit: Int = 8, in home: URL? = nil) -> [URL] {
+        let url = (home ?? sharedHome).appendingPathComponent("history.jsonl")
         guard let handle = try? FileHandle(forReadingFrom: url) else { return [] }
         defer { try? handle.close() }
         let size = (try? handle.seekToEnd()) ?? 0

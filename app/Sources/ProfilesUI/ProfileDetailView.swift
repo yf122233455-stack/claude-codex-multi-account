@@ -84,6 +84,44 @@ public struct ProfileDetailView: View {
     }
 
     @Environment(\.claudeUsage) private var claudeUsage
+    @Environment(\.claudeCode) private var claudeCode
+    @State private var claudeCodeError: String?
+    /// Bumped after a switch so the card re-reads the mode.
+    @State private var modeVersion = 0
+
+    /// Whether this profile's Claude Code shares conversations, with a switch.
+    private var claudeCodeCard: some View {
+        let shared = claudeCode?.isShared(stat.effSlug) ?? true
+        return VStack(alignment: .leading, spacing: Theme.Space.md) {
+            HStack(spacing: 6) {
+                Text(L10n.text("Claude Code conversations")).eyebrow()
+                ModeChip(shared: shared)
+                Spacer(minLength: 4)
+                Button(shared ? L10n.text("Make Separate") : L10n.text("Make Shared")) {
+                    claudeCodeError = claudeCode?.setShared(stat.effSlug, !shared)
+                    modeVersion += 1
+                }
+                .buttonStyle(PillButtonStyle(.neutral))
+                .accessibilityIdentifier("claude-code-mode-\(stat.effSlug)")
+            }
+            Text(shared
+                 ? L10n.text("Shared: claude --resume in this profile lists every Claude Code conversation on this Mac. Its login stays its own.")
+                 : L10n.text("Separate: this profile's Claude Code keeps its own conversations and project list. Your shared conversations are untouched."))
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.text2)
+                .fixedSize(horizontal: false, vertical: true)
+            if let claudeCodeError {
+                HStack(spacing: 6) {
+                    Icon(.warning, size: 12)
+                    Text(claudeCodeError)
+                }
+                .font(.system(size: 11.5))
+                .foregroundStyle(Theme.amber)
+            }
+        }
+        .id(modeVersion)
+        .cardChrome()
+    }
 
     /// Claude usage limits, as this profile's Claude Code status line last saw them.
     private var usageCard: some View {
@@ -127,6 +165,10 @@ public struct ProfileDetailView: View {
             }
             usageCard
                 .entrance(3)
+            if !stat.isDefault, claudeCode != nil {
+                claudeCodeCard
+                    .entrance(3)
+            }
             InstanceSections(
                 stat: stat,
                 terminals: terminals,

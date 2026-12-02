@@ -403,9 +403,13 @@ struct ProfilesApp: App {
         switch sheet {
         case .newProfile:
             NewProfileSheet(
-                onCreate: { name in
+                onCreate: { name, shared in
                     activeSheet = nil
-                    Task { await store.engineCreate(name) }
+                    Task {
+                        if let slug = await store.engineCreate(name), !shared {
+                            claudeCode.setShared(false, slug: slug)
+                        }
+                    }
                 },
                 onCancel: { activeSheet = nil }
             )
@@ -482,7 +486,10 @@ struct ProfilesApp: App {
                 Task { await launcher.open(slug: slug, name: name(slug),
                                            folder: path.map { URL(fileURLWithPath: $0, isDirectory: true) }) }
             },
-            chooseFolder: { slug in Task { await launcher.chooseFolder(slug: slug, name: name(slug)) } })
+            chooseFolder: { slug in Task { await launcher.chooseFolder(slug: slug, name: name(slug)) } },
+            projectsFor: { launcher.projects(for: $0) },
+            isShared: { launcher.isShared($0) },
+            setShared: { slug, shared in launcher.setShared(shared, slug: slug) })
     }
 
     @MainActor private func showCodexAccounts() {

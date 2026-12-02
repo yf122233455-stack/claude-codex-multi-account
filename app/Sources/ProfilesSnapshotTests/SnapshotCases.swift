@@ -177,7 +177,8 @@ enum SnapshotCases {
         })
         cases.append(SnapshotCase("page-claude-usage", size: CGSize(width: 1080, height: 1100), tolerance: 0.01) {
             DashboardContent(profiles: Fixtures.all, cards: cards, scrolls: false, codex: codexModel, page: .claude)
-                .environment(\.claudeCode, ClaudeCodeActions(projects: [], open: { _, _ in }, chooseFolder: { _ in }))
+                .environment(\.claudeCode, ClaudeCodeActions(projects: [], open: { _, _ in }, chooseFolder: { _ in },
+                                                              isShared: { $0 != "business" }))
                 .environment(\.claudeUsage, ["default": usage(41, 63), "research": usage(93, 88), "business": usage(8, 22)])
                 .frame(width: 1080, height: 1100)
         })
@@ -294,6 +295,14 @@ enum SnapshotCases {
         // remote) over the shared `InstanceSections` (terminals + amber leak block —
         // Throttle moved up to the action bar). Looser tolerance: tall composite.
         // snapshotMode renders the bare VStack (no ScrollView) and the overflow glyph.
+        cases.append(SnapshotCase("profile-detail-claude-code", size: CGSize(width: 720, height: 1180), tolerance: 0.015) {
+            ProfileDetailView(
+                stat: Fixtures.business, cpu: Fixtures.cpuSeriesHot, mem: Fixtures.memSeriesHot,
+                ptmx: Fixtures.ptmxSeriesHot, state: .calm, terminals: [],
+                onAction: { _ in })
+                .environment(\.claudeCode, ClaudeCodeActions(projects: [], open: { _, _ in }, chooseFolder: { _ in },
+                                                              isShared: { _ in false }))
+        })
         cases.append(SnapshotCase("profile-detail", size: CGSize(width: 720, height: 820), tolerance: 0.015) {
             ProfileDetailView(
                 stat: Fixtures.research, cpu: Fixtures.cpuSeriesHot, mem: Fixtures.memSeriesHot,
@@ -313,8 +322,8 @@ enum SnapshotCases {
 
         // Task 2 — New Profile sheet with a fixed typed name. "Marketing" → cksum
         // % 6 == 2 → amber badge with M (the live preview the user sees as they type).
-        cases.append(SnapshotCase("sheet-newprofile", size: CGSize(width: 440, height: 300)) {
-            NewProfileSheet(snapshotText: "Marketing", onCreate: { _ in }, onCancel: {})
+        cases.append(SnapshotCase("sheet-newprofile", size: CGSize(width: 440, height: 520)) {
+            NewProfileSheet(snapshotText: "Marketing", onCreate: { _, _ in }, onCancel: {})
         })
 
         // Task 3 — Settings sheet. A fixture config with each rule on a non-Off

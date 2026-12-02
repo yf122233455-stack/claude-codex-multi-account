@@ -71,6 +71,10 @@ public struct ProfileCardView: View {
                         .foregroundStyle(Theme.text)
                         .lineLimit(1)
                     if stat.isDefault { TagChip(L10n.text("System")) }
+                    // Only the exception is marked: Claude Code with its own conversations.
+                    if let cc = claudeCode, !stat.isDefault, !cc.isShared(stat.effSlug) {
+                        ModeChip(shared: false)
+                    }
                 }
                 statusLine
             }
@@ -99,6 +103,7 @@ public struct ProfileCardView: View {
     // MARK: Variant routing
 
     @Environment(\.claudeUsage) private var claudeUsage
+    @Environment(\.claudeCode) private var claudeCode
 
     /// The profile's Claude usage limits, when its Claude Code has recorded some.
     @ViewBuilder private var usageBars: some View {
