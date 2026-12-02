@@ -26,3 +26,8 @@ Published as "Claude & Codex Multi-Account"
 adds per-account usage limits for Claude and Codex, Claude Code per profile with
 shared history, an optional shared-memory MCP server, and Codex shared/separate
 account modes.
+
+Claude & Codex Multi-Account — additions and modifications
+Copyright (c) 2026 yf122233455-stack
+https://github.com/yf122233455-stack/claude-codex-multi-account
+Licensed under the Apache License, Version 2.0, the same as the original work.

@@ -126,6 +126,6 @@ See [NOTICE](NOTICE).
 
 ## License
 
-[Apache-2.0](LICENSE). Icons from [Reicon](https://reicon.dev) (MIT) — see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+[Apache-2.0](LICENSE). Original work © 2026 jyito; additions and modifications © 2026 yf122233455-stack. Icons from [Reicon](https://reicon.dev) (MIT) — see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 If this saves you a few logouts a day, a ⭐ helps others find it.

@@ -126,6 +126,6 @@ bash tests/run-tests.sh                     # 引擎测试
 
 ## 许可证
 
-[Apache-2.0](LICENSE)。图标来自 [Reicon](https://reicon.dev)（MIT），见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+[Apache-2.0](LICENSE)。原作 Copyright © 2026 jyito；新增与修改部分 Copyright © 2026 yf122233455-stack。图标来自 [Reicon](https://reicon.dev)（MIT），见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
 如果它帮你省掉了每天好几次登出登入，点个 ⭐ 能让更多人找到它。
