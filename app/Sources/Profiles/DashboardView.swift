@@ -151,16 +151,6 @@ struct DashboardView: View {
         switch dashboardMode(profiles: store.profiles, hasLoadedOnce: store.hasLoadedOnce) {
         case .loading:
             LoadingSkeletonView()
-        case .empty where page == .claude:
-            ScrollView {
-                VStack(spacing: Theme.Space.xl) {
-                    EmptyStateView(onNewProfile: onNewProfile)
-                        .frame(height: 300)
-                    codexSection
-                }
-                .padding(Theme.Space.xl)
-            }
-            .background(AmbientBackground())
         case .content, .empty:
             liveContent
         }
@@ -208,7 +198,7 @@ struct DashboardView: View {
         let model = codexAccounts.sectionModel
         if let stat = model.stats.first(where: { $0.id == id }) {
             CodexDetailView(stat: stat, cpu: model.cpu[id] ?? [], mem: model.mem[id] ?? [],
-                            otherRunning: model.anyRunning && !stat.running,
+                            otherRunning: model.wouldSwitch(stat),
                             switching: model.switching, projects: model.projects,
                             actions: codexActions)
                 .onAppear { codexAccounts.refreshProjects() }
@@ -230,6 +220,16 @@ struct DashboardView: View {
                 Task { await accounts.openProjectFolder(URL(fileURLWithPath: path, isDirectory: true)) }
             },
             chooseFolder: { Task { await accounts.chooseProjectFolder() } },
+            projectsFor: { id in accounts.projects(for: id) },
+            openProjectIn: { id, path in
+                Task { await accounts.openProjectFolder(URL(fileURLWithPath: path, isDirectory: true), tileID: id) }
+            },
+            chooseFolderIn: { id in Task { await accounts.chooseProjectFolder(tileID: id) } },
+            setShared: { id, shared in accounts.setShared(shared, tileID: id) },
+            remove: { id in
+                // Back to the Codex page once the account is gone.
+                if accounts.remove(tileID: id) { navPath = [] }
+            },
             dismissError: { accounts.errorMessage = nil },
             terminal: { id, path in
                 Task { await accounts.openTerminal(tileID: id, folder: path.map { URL(fileURLWithPath: $0, isDirectory: true) }) }

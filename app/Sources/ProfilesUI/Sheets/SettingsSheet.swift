@@ -20,6 +20,10 @@ public struct SettingsSheet: View {
     /// keeps the settings golden unchanged.
     let routing: Bool?
     let onRoutingChange: (Bool) -> Void
+    /// Shared memory library (MCP) on/off. nil hides the section.
+    let sharedMemory: Bool?
+    let onSharedMemoryChange: (Bool) -> Void
+    let onOpenMemoryFolder: () -> Void
 
     @Bindable private var languageSettings = LanguageSettings.shared
     @Environment(\.snapshotMode) private var snapshotMode
@@ -27,8 +31,14 @@ public struct SettingsSheet: View {
     public init(config: ProfileConfig,
                 routing: Bool? = nil,
                 onRoutingChange: @escaping (Bool) -> Void = { _ in },
+                sharedMemory: Bool? = nil,
+                onSharedMemoryChange: @escaping (Bool) -> Void = { _ in },
+                onOpenMemoryFolder: @escaping () -> Void = {},
                 onChange: @escaping (String, Int) -> Void,
                 onClose: @escaping () -> Void) {
+        self.sharedMemory = sharedMemory
+        self.onSharedMemoryChange = onSharedMemoryChange
+        self.onOpenMemoryFolder = onOpenMemoryFolder
         self.config = config
         self.routing = routing
         self.onRoutingChange = onRoutingChange
@@ -134,6 +144,9 @@ public struct SettingsSheet: View {
                 }
             }
 
+            if let sharedMemory {
+                memorySection(sharedMemory)
+            }
             if let routing {
                 routingSection(routing)
             }
@@ -199,6 +212,48 @@ public struct SettingsSheet: View {
             .pickerStyle(.menu)
             .fixedSize()
             .accessibilityIdentifier("settings-theme")
+        }
+    }
+
+    // MARK: Shared memory
+
+    private func memorySection(_ on: Bool) -> some View {
+        FormGroup(L10n.text("Shared memory"),
+                  footer: L10n.text("Every Claude profile gets the same local notes tool. Ask Claude in one account to \"remember\" something, and read it in another. Notes are plain files on this Mac; nothing is uploaded. Restart open Claude profiles to apply. The default Claude is never changed.")) {
+            HStack {
+                Text(L10n.text("Share memory between Claude accounts"))
+                    .font(.system(size: 13))
+                    .foregroundStyle(Theme.text)
+                Spacer(minLength: Theme.Space.md)
+                if snapshotMode {
+                    Capsule()
+                        .fill(on ? Theme.accent : Theme.surface3)
+                        .frame(width: 32, height: 18)
+                        .overlay(alignment: on ? .trailing : .leading) {
+                            Circle().fill(.white).frame(width: 14, height: 14).padding(2)
+                        }
+                } else {
+                    Toggle("", isOn: Binding(get: { on }, set: { onSharedMemoryChange($0) }))
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                        .controlSize(.small)
+                        .accessibilityIdentifier("settings-shared-memory")
+                }
+            }
+            .padding(.horizontal, Theme.Space.md)
+            .padding(.vertical, 9)
+            FormDivider()
+            HStack {
+                Text(L10n.text("Memory folder"))
+                    .font(.system(size: 13))
+                    .foregroundStyle(Theme.text)
+                Spacer(minLength: Theme.Space.md)
+                Button(L10n.text("Open"), action: onOpenMemoryFolder)
+                    .buttonStyle(PillButtonStyle(.neutral, compact: true))
+                    .accessibilityIdentifier("settings-open-memory-folder")
+            }
+            .padding(.horizontal, Theme.Space.md)
+            .padding(.vertical, 9)
         }
     }
 

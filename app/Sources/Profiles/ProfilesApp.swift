@@ -9,6 +9,10 @@ struct ProfilesApp: App {
         clock: RealClock()
     )
     @State private var codexAccounts = CodexAccounts()
+    /// Claude Code per profile (Terminal + shared conversation history).
+    @State private var claudeCode = ClaudeCodeLauncher()
+    /// Settings › Shared memory (the bundled MCP server in every Claude profile).
+    @AppStorage(SharedMemoryManager.defaultsKey) private var sharedMemory = false
     @Environment(\.openWindow) private var openWindow
     @State private var selection: String?
     /// The detail column's master-detail navigation stack. Empty = the overview
@@ -78,7 +82,8 @@ struct ProfilesApp: App {
                     }
                     ToolbarItemGroup(placement: .primaryAction) {
                         Menu {
-                            Button(L10n.text("Desktop windows")) { arrange(.desktop) }
+                            Button(L10n.text("Claude windows")) { arrange(.desktop) }
+                            Button(L10n.text("Codex windows")) { arrange(.codex) }
                             Button(L10n.text("Terminals")) { arrange(.terminals) }
                             Divider()
                             Button(L10n.text("Everything")) { arrange(.both) }
@@ -97,6 +102,14 @@ struct ProfilesApp: App {
                    minHeight: 660, idealHeight: 820, maxHeight: .infinity)
             .background(Theme.canvas)
             .preferredColorScheme(appearance.colorScheme)
+            .environment(\.claudeCode, claudeCodeActions)
+            // New / removed profiles: link their Claude Code history and keep the
+            // shared-memory registration in step with the setting.
+            .onChange(of: store.profiles.map(\.effSlug)) { _, slugs in
+                claudeCode.prepareAll(slugs)
+                claudeCode.refreshProjects()
+                if sharedMemory { SharedMemoryManager.sync(store.profiles, enabled: true) }
+            }
             // Let the ambient glow run under a transparent title bar.
             .toolbarBackground(.hidden, for: .windowToolbar)
             // Re-create the tree when the palette changes so every token re-resolves.
@@ -190,7 +203,7 @@ struct ProfilesApp: App {
                 Divider()
                 Button(L10n.text("Manage Codex Accounts…"), action: showCodexAccounts)
             }
-            Button(L10n.text("Stack Windows")) { arrange(.desktop) }
+            Button(L10n.text("Stack Windows")) { arrange(.both) }
                 .accessibilityIdentifier("menubar-stack")
             Divider()
             Button(L10n.text("New Profile")) { activeSheet = .newProfile }
@@ -322,28 +335,33 @@ struct ProfilesApp: App {
 
     // MARK: Stack (side-by-side windows)
 
-    enum ArrangeMode { case desktop, terminals, both }
+    enum ArrangeMode { case desktop, codex, terminals, both }
 
-    /// Tile the running Claude windows and/or Claude Code terminals side by side on
-    /// the screen the dashboard is on.
+    /// Tile the running Claude windows, Codex windows and/or Claude Code terminals
+    /// side by side on the screen the dashboard is on.
     @MainActor private func arrange(_ mode: ArrangeMode) {
         Task {
             var targets: [ArrangeTarget] = []
             let live = sortProfiles(store.profiles)
-            if mode != .terminals {
+            if mode == .desktop || mode == .both {
                 for stat in live where stat.running {
                     if let pid = await store.mainPid(stat.effSlug) {
                         targets.append(.desktop(slug: stat.effSlug, pid: pid))
                     }
                 }
             }
-            if mode != .desktop {
+            if mode == .codex || mode == .both {
+                for codex in codexAccounts.windowTargets {
+                    targets.append(.desktop(slug: codex.name, pid: codex.pid))
+                }
+            }
+            if mode == .terminals || mode == .both {
                 for stat in live where stat.remote {
                     targets.append(.terminal(slug: stat.effSlug, tty: await store.remoteTty(stat.effSlug)))
                 }
             }
             guard !targets.isEmpty else {
-                notice(L10n.text("Nothing to stack"), L10n.text("Open at least one Claude, or start a Remote terminal session, first."))
+                notice(L10n.text("Nothing to stack"), L10n.text("Open at least one Claude or Codex, or start a Remote terminal session, first."))
                 return
             }
             let needsAX = targets.contains { if case .desktop = $0 { return true } else { return false } }
@@ -388,8 +406,8 @@ struct ProfilesApp: App {
             )
         case .newCodexAccount:
             NewCodexAccountSheet(
-                onCreate: { name in
-                    if codexAccounts.add(name) {
+                onCreate: { name, shared in
+                    if codexAccounts.add(name, shared: shared) {
                         activeSheet = nil
                         return nil
                     }
@@ -407,6 +425,16 @@ struct ProfilesApp: App {
                     if on { URLRouter.enable() } else { URLRouter.disable() }
                     routingEnabled = URLRouter.isEnabled()
                 },
+                sharedMemory: sharedMemory,
+                onSharedMemoryChange: { on in
+                    sharedMemory = on
+                    let failed = SharedMemoryManager.sync(store.profiles, enabled: on)
+                    if !failed.isEmpty {
+                        notice(L10n.text("Some profiles weren't updated"),
+                               L10n.format("Their Claude settings file couldn't be read, so it was left unchanged: %@", failed.joined(separator: ", ")))
+                    }
+                },
+                onOpenMemoryFolder: { SharedMemoryManager.openFolder() },
                 onChange: { key, value in Task { await store.setConfig(key, value) } },
                 onClose: { activeSheet = nil }
             )
@@ -436,6 +464,20 @@ struct ProfilesApp: App {
                 EmptyView()
             }
         }
+    }
+
+    /// Claude Code actions handed to every Claude card / row / detail page.
+    private var claudeCodeActions: ClaudeCodeActions {
+        let launcher = claudeCode
+        let profiles = store.profiles
+        func name(_ slug: String) -> String { profiles.first { $0.effSlug == slug }?.displayName ?? slug }
+        return ClaudeCodeActions(
+            projects: launcher.projects,
+            open: { slug, path in
+                Task { await launcher.open(slug: slug, name: name(slug),
+                                           folder: path.map { URL(fileURLWithPath: $0, isDirectory: true) }) }
+            },
+            chooseFolder: { slug in Task { await launcher.chooseFolder(slug: slug, name: name(slug)) } })
     }
 
     @MainActor private func showCodexAccounts() {

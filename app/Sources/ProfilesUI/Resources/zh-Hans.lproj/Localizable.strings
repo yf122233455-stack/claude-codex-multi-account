@@ -107,7 +107,7 @@
 "On the same network" = "同一网络内";
 "One other Claude is closed so the login lands here. Restore reopens it, still signed in." = "已关闭另一个 Claude 窗口，让登录能返回这里。点「恢复」会重新打开它，并沿用原登录状态。";
 "Open" = "打开";
-"Open at least one Claude, or start a Remote terminal session, first." = "请先打开一个 Claude 窗口，或启动远程终端会话。";
+"Open at least one Claude or Codex, or start a Remote terminal session, first." = "请先打开一个 Claude 或 Codex 窗口，或启动远程终端会话。";
 "Open this link in which Claude?" = "要用哪个 Claude 窗口打开链接？";
 "OPENED" = "打开次数";
 "Over 1 GB" = "超过 1 GB";
@@ -296,3 +296,44 @@
 "Theme" = "主题色";
 "Warm" = "暖色";
 "Cool" = "冷色";
+
+// Claude Code per profile + shared memory
+"Claude Code history wasn't linked" = "Claude Code 历史没有链接";
+"Claude Code in Terminal" = "在终端中打开 Claude Code";
+"Could not open Terminal for Claude Code." = "无法打开终端来运行 Claude Code。";
+"Every Claude profile gets the same local notes tool. Ask Claude in one account to \"remember\" something, and read it in another. Notes are plain files on this Mac; nothing is uploaded. Restart open Claude profiles to apply. The default Claude is never changed." = "每个 Claude 账号都会接入同一个本地笔记工具：在一个账号里让 Claude「记住」某件事，换到另一个账号也能读到。笔记是存在这台 Mac 上的普通文件，不会上传。已打开的 Claude 账号需要重启后生效。默认 Claude 不会被修改。";
+"Memory folder" = "记忆库文件夹";
+"Open Claude Code as this account in Terminal" = "用此账号在终端中打开 Claude Code";
+"Share memory between Claude accounts" = "在 Claude 账号之间共享记忆";
+"Shared memory" = "共享记忆库";
+"Some profiles weren't updated" = "部分账号没有更新";
+"The claude command wasn't found. Install Claude Code, then run claude here." = "未找到 claude 命令。请先安装 Claude Code，然后在这里运行 claude。";
+"Their Claude settings file couldn't be read, so it was left unchanged: %@" = "这些账号的 Claude 设置文件无法读取，因此没有改动：%@";
+"This profile already has its own %@ with the same names as your shared history, so it was left as is. Claude Code still opens with this account." = "这个账号已有自己的 %@，与共享历史里的同名，所以保持原样未链接。Claude Code 仍会用这个账号打开。";
+"memory server missing" = "缺少记忆库服务";
+"Type the profile's name to remove it (Tab fills it in)" = "输入账号配置名称以确认移除（按 Tab 自动填入）";
+
+// Codex: shared vs separate accounts
+"Chats & projects" = "聊天与项目";
+"Could not change this account's storage. Check the profile folder and try again." = "无法更改这个账号的存储方式。请检查账号文件夹后重试。";
+"Its own chats, project folders, AGENTS.md and skills. Can run at the same time as your other Codex accounts." = "使用自己的聊天、项目文件夹、AGENTS.md 和技能，可以和其他 Codex 账号同时运行。";
+"Make Separate" = "改为独立";
+"Make Shared" = "改为共享";
+"Own chats & projects · runs alongside" = "独立聊天与项目 · 可同时运行";
+"Quit this Codex account before changing how it stores chats." = "请先退出这个 Codex 账号，再更改它的存储方式。";
+"Separate" = "独立";
+"Separate: this account has its own login, chats, project folders, AGENTS.md and skills, and can run at the same time as your other Codex accounts. The CLI button uses this same login." = "独立：这个账号有自己的登录、聊天、项目文件夹、AGENTS.md 和技能，可以和其他 Codex 账号同时运行。CLI 按钮使用同一个登录。";
+"Shared" = "共享";
+"Shared: this account signs in separately but uses the same chats, project folders, AGENTS.md and skills as your normal Codex. Only one shared account runs at a time — opening another switches. The CLI button uses this same login." = "共享：这个账号单独登录，但和你平时的 Codex 使用同一份聊天、项目文件夹、AGENTS.md 和技能。共享账号同一时间只能运行一个，打开另一个会自动切换。CLI 按钮使用同一个登录。";
+"Shares chats & projects · switches" = "共享聊天与项目 · 切换使用";
+"This account already has its own chats, so it can't share the common ones. Create a new shared account instead." = "这个账号已经有自己的聊天，不能改为共享。请新建一个共享账号。";
+"This is your normal Codex installation and its usual login. Shared accounts use its chats and projects. The CLI button runs codex with the same login." = "这是你平时使用的 Codex 及其原有登录，共享账号使用它的聊天和项目。CLI 按钮会用同一个登录运行 codex。";
+"Uses the same chats, project folders, AGENTS.md and skills as your normal Codex. Opening it switches out the other shared account." = "和你平时的 Codex 使用同一份聊天、项目文件夹、AGENTS.md 和技能。打开它会切换掉正在运行的另一个共享账号。";
+"Each account signs in to ChatGPT separately the first time you open it. Choose whether it shares chats with your normal Codex or keeps its own." = "每个账号第一次打开时单独登录 ChatGPT。选择它是和你平时的 Codex 共享聊天，还是使用自己的。";
+
+// Codex account removal
+"An account with a similar name already exists: %@" = "已有名称相近的账号：%@";
+"Quit this Codex account before removing it." = "请先退出这个 Codex 账号，再移除它。";
+"Could not remove this account's folder. Check its permissions and try again." = "无法删除这个账号的文件夹。请检查权限后重试。";
+"Claude windows" = "Claude 窗口";
+"Codex windows" = "Codex 窗口";

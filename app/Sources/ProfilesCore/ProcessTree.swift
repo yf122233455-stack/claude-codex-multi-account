@@ -73,9 +73,14 @@ public struct CodexStat: Identifiable, Sendable, Equatable {
     public let opens: Int
     /// `yyyy-MM-dd` of the last open from Claude Profiles, "" if never.
     public let last: String
+    /// Shared: uses the stock Codex chats + projects; one shared account runs at a
+    /// time (opening another switches). Separate: own chats + projects, can run
+    /// alongside any other account. The stock installation is always shared.
+    public let shared: Bool
 
     public init(id: String, name: String, running: Bool, cpu: Double = 0, mem: Double = 0,
-                procs: Int = 0, opens: Int = 0, last: String = "") {
+                procs: Int = 0, opens: Int = 0, last: String = "", shared: Bool = true) {
+        self.shared = shared
         self.id = id
         self.name = name
         self.running = running

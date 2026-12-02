@@ -144,6 +144,7 @@ public struct ProfileCardView: View {
             CardFooter {
                 showWindowButton
                 remoteButton
+                ClaudeCodeButton(slug: stat.effSlug)
                 overflowButton
                 Spacer(minLength: 0)
                 detailsButton
@@ -242,6 +243,7 @@ public struct ProfileCardView: View {
             CardFooter {
                 showWindowButton
                 remoteButton
+                ClaudeCodeButton(slug: stat.effSlug)
                 overflowButton
                 Spacer(minLength: 0)
                 detailsButton
@@ -265,6 +267,7 @@ public struct ProfileCardView: View {
             CardFooter {
                 openButton
                 remoteButton
+                ClaudeCodeButton(slug: stat.effSlug)
                 Spacer(minLength: 0)
             }
         }

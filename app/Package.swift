@@ -10,6 +10,8 @@ let package = Package(
         .target(name: "ProfilesUI", dependencies: ["ProfilesCore"], resources: [.process("Resources")]),
         .target(name: "XCTest"),
         .executableTarget(name: "Profiles", dependencies: ["ProfilesCore", "ProfilesUI"]),
+        // The shared-memory MCP server, shipped inside the app bundle.
+        .executableTarget(name: "ProfilesMemoryMCP", dependencies: ["ProfilesCore"]),
         .executableTarget(name: "ProfilesCoreTests", dependencies: ["ProfilesCore", "XCTest"]),
         .executableTarget(name: "ProfilesSnapshotTests", dependencies: ["ProfilesCore", "ProfilesUI", "XCTest"]),
     ]

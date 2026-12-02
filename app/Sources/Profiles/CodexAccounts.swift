@@ -4,16 +4,35 @@ import Observation
 import ProfilesCore
 import ProfilesUI
 
+/// A named Codex login. `shared` accounts use the stock Codex chats and project
+/// list and switch with each other (one at a time); separate accounts keep their
+/// own and can run alongside anything.
 struct CodexAccount: Identifiable, Codable {
     let id: UUID
-    let name: String
+    var name: String
+    var shared: Bool
+
+    init(id: UUID, name: String, shared: Bool) {
+        self.id = id
+        self.name = name
+        self.shared = shared
+    }
+
+    // Accounts saved before modes existed were all shared.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        shared = try c.decodeIfPresent(Bool.self, forKey: .shared) ?? true
+    }
 }
 
+/// A Codex desktop process we launched for an account (pid + launch date pin it,
+/// so a relaunched process can't be mistaken for it).
 private struct CodexInstance: Codable {
     let pid: Int32
     let launchedAt: Date
     let accountID: UUID
-    let sqliteLocation: String?
 
     func matches(_ app: NSRunningApplication) -> Bool {
         app.processIdentifier == pid && app.launchDate == launchedAt
@@ -24,28 +43,29 @@ private struct CodexInstance: Codable {
 final class CodexAccounts {
     private static let bundleID = "com.openai.codex"
     private static let accountsKey = "CodexAccounts"
-    private static let instanceKey = "CodexAccountInstance"
+    private static let instancesKey = "CodexAccountInstances"
+    private static let legacyInstanceKey = "CodexAccountInstance"
     private static let homeKey = "CodexSharedStateLocation"
     private static let launchStatsKey = "CodexAccountLaunchStats"
     private static let historyLen = 60
 
-    /// Local-only launch stats per tile id (the "analytics" CLAUDE.md allows):
-    /// how many times Claude Profiles opened it, and the last day it did.
+    /// Local-only launch stats per tile id (the "analytics" CLAUDE.md allows).
     private struct LaunchStat: Codable { var opens: Int; var last: String }
     private var launchStats: [String: LaunchStat] = [:]
 
-    /// Live tree metrics of the running Codex desktop (sampled each dashboard tick).
-    private(set) var live: (id: String, cpu: Double, mem: Double, procs: Int)?
+    /// Live tree metrics per running tile id (sampled each dashboard tick).
+    private(set) var live: [String: (cpu: Double, mem: Double, procs: Int)] = [:]
     private(set) var cpuHistory: [String: [Double]] = [:]
     private(set) var memHistory: [String: [Double]] = [:]
     private var sampling = false
 
     private let defaults: UserDefaults
     private let storage: CodexProfileStorage
-    private var instance: CodexInstance?
+    private var instances: [CodexInstance] = []
 
     private(set) var accounts: [CodexAccount]
     private(set) var switching = false
+    /// The shared (stock) project list.
     private(set) var projectFolders: [CodexProjectFolder] = []
     var errorMessage: String?
 
@@ -61,43 +81,84 @@ final class CodexAccounts {
         accounts = defaults.data(forKey: Self.accountsKey).flatMap {
             try? JSONDecoder().decode([CodexAccount].self, from: $0)
         } ?? []
-        instance = defaults.data(forKey: Self.instanceKey).flatMap {
+        instances = defaults.data(forKey: Self.instancesKey).flatMap {
+            try? JSONDecoder().decode([CodexInstance].self, from: $0)
+        } ?? (defaults.data(forKey: Self.legacyInstanceKey).flatMap {
             try? JSONDecoder().decode(CodexInstance.self, from: $0)
-        }
+        }.map { [$0] } ?? [])
         launchStats = defaults.data(forKey: Self.launchStatsKey).flatMap {
             try? JSONDecoder().decode([String: LaunchStat].self, from: $0)
         } ?? [:]
+        // Bring existing shared accounts up to date with AGENTS.md / skills
+        // (best effort; collisions are left untouched).
+        for account in accounts where account.shared
+            && FileManager.default.fileExists(atPath: storage.profileHome(account.id).path) {
+            storage.linkInstructions(account.id)
+        }
+    }
+
+    var existingAccountTitle: String { L10n.text("Current Codex installation") }
+
+    // MARK: Which Codex is which
+
+    private var runningApps: [NSRunningApplication] {
+        NSRunningApplication.runningApplications(withBundleIdentifier: Self.bundleID).filter { !$0.isTerminated }
+    }
+
+    /// Running Codex processes by tile id. A process we launched for an account
+    /// maps to it; any other running Codex is the stock installation.
+    var runningByTile: [String: NSRunningApplication] {
+        var out: [String: NSRunningApplication] = [:]
+        for app in runningApps {
+            if let inst = instances.first(where: { $0.matches(app) }) {
+                out[inst.accountID.uuidString] = app
+            } else if out[CodexStat.stockID] == nil {
+                out[CodexStat.stockID] = app
+            }
+        }
+        return out
+    }
+
+    /// Running Codex windows to tile, in dashboard order (stock first): the
+    /// account name (for skip messages) and its process id.
+    var windowTargets: [(name: String, pid: Int32)] {
+        let running = runningByTile
+        return stats.compactMap { stat in
+            running[stat.id].map { (stat.name, $0.processIdentifier) }
+        }
+    }
+
+    private func isShared(_ tileID: String) -> Bool {
+        tileID == CodexStat.stockID || accounts.first { $0.id.uuidString == tileID }?.shared ?? true
+    }
+
+    /// Running processes that belong to the shared group (stock + shared accounts).
+    private var runningShared: [(id: String, app: NSRunningApplication)] {
+        runningByTile.filter { isShared($0.key) }.map { ($0.key, $0.value) }
     }
 
     // MARK: Dashboard stats
 
-    /// One row per account (stock first), with live metrics on the running one.
+    /// One row per account (stock first), with live metrics on running ones.
     var stats: [CodexStat] {
-        let active = activeTileID
-        let ids = [(CodexStat.stockID, existingAccountTitle)] + accounts.map { ($0.id.uuidString, $0.name) }
-        return ids.map { id, name in
+        let running = runningByTile
+        let ids = [(CodexStat.stockID, existingAccountTitle, true)] + accounts.map { ($0.id.uuidString, $0.name, $0.shared) }
+        return ids.map { id, name, shared in
             let l = launchStats[id]
-            let running = active == id
-            let m = (running && live?.id == id) ? live : nil
-            return CodexStat(id: id, name: name, running: running,
+            let m = running[id] != nil ? live[id] : nil
+            return CodexStat(id: id, name: name, running: running[id] != nil,
                              cpu: m?.cpu ?? 0, mem: m?.mem ?? 0, procs: m?.procs ?? 0,
-                             opens: l?.opens ?? 0, last: l?.last ?? "")
+                             opens: l?.opens ?? 0, last: l?.last ?? "", shared: shared)
         }
     }
 
-    /// Sample the running Codex desktop's process tree (one `ps`, off the main
-    /// thread) and extend that account's CPU / memory history.
+    /// Sample every running Codex's process tree (one `ps`, off the main thread).
     func sample() async {
         guard !sampling else { return }
         sampling = true
         defer { sampling = false }
-        guard let id = activeTileID,
-              let app = NSRunningApplication.runningApplications(withBundleIdentifier: Self.bundleID)
-                .first(where: { !$0.isTerminated }) else {
-            live = nil
-            return
-        }
-        let pid = app.processIdentifier
+        let running = runningByTile
+        guard !running.isEmpty else { live = [:]; return }
         let table = await Task.detached { () -> ProcessTable in
             let p = Process()
             p.executableURL = URL(fileURLWithPath: "/bin/ps")
@@ -110,13 +171,17 @@ final class CodexAccounts {
             p.waitUntilExit()
             return ProcessTable.parse(String(decoding: data, as: UTF8.self))
         }.value
-        let t = table.totals(pid)
-        guard t.procs > 0 else { live = nil; return }
-        live = (id, t.cpu, t.memMB, t.procs)
-        cpuHistory[id, default: []].append(t.cpu)
-        memHistory[id, default: []].append(t.memMB)
-        if cpuHistory[id]!.count > Self.historyLen { cpuHistory[id]!.removeFirst(cpuHistory[id]!.count - Self.historyLen) }
-        if memHistory[id]!.count > Self.historyLen { memHistory[id]!.removeFirst(memHistory[id]!.count - Self.historyLen) }
+        var next: [String: (cpu: Double, mem: Double, procs: Int)] = [:]
+        for (id, app) in running {
+            let t = table.totals(app.processIdentifier)
+            guard t.procs > 0 else { continue }
+            next[id] = (t.cpu, t.memMB, t.procs)
+            cpuHistory[id, default: []].append(t.cpu)
+            memHistory[id, default: []].append(t.memMB)
+            if cpuHistory[id]!.count > Self.historyLen { cpuHistory[id]!.removeFirst(cpuHistory[id]!.count - Self.historyLen) }
+            if memHistory[id]!.count > Self.historyLen { memHistory[id]!.removeFirst(memHistory[id]!.count - Self.historyLen) }
+        }
+        live = next
     }
 
     private func recordLaunch(_ id: String) {
@@ -130,17 +195,12 @@ final class CodexAccounts {
         defaults.set(try? JSONEncoder().encode(launchStats), forKey: Self.launchStatsKey)
     }
 
-    var existingAccountTitle: String { L10n.text("Current Codex installation") }
-
-    /// Which tile's desktop is running now: an account's UUID string when the
-    /// running app is the instance we launched for it, `CodexStat.stockID` for any
-    /// other running Codex, nil when Codex isn't running.
-    var activeTileID: String? {
-        let running = NSRunningApplication.runningApplications(withBundleIdentifier: Self.bundleID)
-            .filter { !$0.isTerminated }
-        guard let app = running.first else { return nil }
-        if let instance, instance.matches(app) { return instance.accountID.uuidString }
-        return CodexStat.stockID
+    private func saveInstances() {
+        // Forget processes that are gone.
+        let apps = runningApps
+        instances = instances.filter { inst in apps.contains { inst.matches($0) } }
+        defaults.set(try? JSONEncoder().encode(instances), forKey: Self.instancesKey)
+        defaults.removeObject(forKey: Self.legacyInstanceKey)
     }
 
     /// The main window's Codex section, built from the current state.
@@ -155,12 +215,57 @@ final class CodexAccounts {
         )
     }
 
+    /// Project folders for one tile: the shared list, or a separate account's own.
+    func projects(for tileID: String) -> [CodexProjectItem] {
+        if !isShared(tileID), let account = accounts.first(where: { $0.id.uuidString == tileID }) {
+            return storage.isolatedProjectFolders(account.id).map { CodexProjectItem(path: $0.directory.path, name: $0.name) }
+        }
+        return projectFolders.map { CodexProjectItem(path: $0.directory.path, name: $0.name) }
+    }
+
+    // MARK: Account mode
+
+    /// Switch an account between shared and separate. Shared → separate keeps the
+    /// shared chats where they are; separate → shared is refused once the account
+    /// has chats of its own (two histories can't be merged safely).
+    func setShared(_ shared: Bool, tileID: String) {
+        guard let i = accounts.firstIndex(where: { $0.id.uuidString == tileID }), accounts[i].shared != shared else { return }
+        errorMessage = nil
+        if runningByTile[tileID] != nil {
+            errorMessage = L10n.text("Quit this Codex account before changing how it stores chats.")
+            return
+        }
+        let id = accounts[i].id
+        do {
+            if shared { try storage.makeShared(id) } else { try storage.makeIsolated(id) }
+        } catch CodexProfileStorage.ModeError.hasOwnHistory {
+            errorMessage = L10n.text("This account already has its own chats, so it can't share the common ones. Create a new shared account instead.")
+            return
+        } catch {
+            errorMessage = L10n.text("Could not change this account's storage. Check the profile folder and try again.")
+            return
+        }
+        var next = accounts
+        next[i].shared = shared
+        save(next)
+    }
+
+    private func save(_ next: [CodexAccount]) {
+        if let data = try? JSONEncoder().encode(next) {
+            defaults.set(data, forKey: Self.accountsKey)
+            defaults.set(storage.sharedHome.path, forKey: Self.homeKey)
+            accounts = next
+        } else {
+            errorMessage = L10n.text("Could not save this account.")
+        }
+    }
+
     // MARK: Codex CLI in Terminal
 
     /// Open Terminal running the Codex CLI as this account, in `folder` (home when
-    /// nil). A named account gets its own CODEX_HOME — the same one its desktop app
-    /// uses, so the CLI shares that login and the shared chat history. Only paths
-    /// are exported; the login itself stays inside that CODEX_HOME.
+    /// nil). It uses the same CODEX_HOME as the account's desktop app — shared
+    /// accounts share the stock chats, separate ones use their own. Only paths are
+    /// exported; the login itself stays inside that CODEX_HOME.
     func openTerminal(tileID: String, folder: URL?) async {
         errorMessage = nil
         let name: String
@@ -171,13 +276,14 @@ final class CodexAccounts {
         } else if let account = accounts.first(where: { $0.id.uuidString == tileID }) {
             name = account.name
             do {
-                try storage.prepare(account.id)
+                if account.shared { try storage.prepare(account.id) } else { try storage.prepareIsolated(account.id) }
             } catch {
                 errorMessage = L10n.text("Could not prepare shared Codex chats. Check the profile folder and try again.")
                 return
             }
             env.append(.init("CODEX_HOME", storage.profileHome(account.id).path))
-            env.append(.init("CODEX_SQLITE_HOME", storage.sqliteHome.path))
+            env.append(.init("CODEX_SQLITE_HOME", account.shared ? storage.sqliteHome.path
+                                                                 : storage.isolatedSqliteHome(account.id).path))
         } else {
             return
         }
@@ -188,17 +294,9 @@ final class CodexAccounts {
             environment: env,
             missingMessage: L10n.text("The codex command wasn't found. Install the Codex CLI (npm i -g @openai/codex), then run codex here.")
         )
-        let script = FileManager.default.temporaryDirectory
-            .appendingPathComponent(CodexTerminalScript.fileName(for: name))
         do {
-            try Data(text.utf8).write(to: script, options: .atomic)
-            try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: script.path)
-            let terminal = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Terminal")
-                ?? URL(fileURLWithPath: "/System/Applications/Utilities/Terminal.app")
-            _ = try await NSWorkspace.shared.open([script], withApplicationAt: terminal,
-                                                  configuration: NSWorkspace.OpenConfiguration())
+            try await TerminalLauncher.run(text, name: name)
         } catch {
-            try? FileManager.default.removeItem(at: script)
             errorMessage = L10n.text("Could not open Terminal for the Codex CLI.")
         }
     }
@@ -214,39 +312,36 @@ final class CodexAccounts {
         }
     }
 
-    /// Open / switch to a tile by id (the stock installation or a named account).
-    func open(tileID: String) async {
-        if tileID == CodexStat.stockID {
-            await open(nil)
-        } else if let account = accounts.first(where: { $0.id.uuidString == tileID }) {
-            await open(account)
-        }
-    }
+    // MARK: Project folders
 
     func refreshProjects() {
         projectFolders = storage.projectFolders
     }
 
-    func chooseProjectFolder() async {
+    func chooseProjectFolder(tileID: String? = nil) async {
         let panel = NSOpenPanel()
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
         panel.prompt = L10n.text("Open Project Folder")
         if await panel.begin() == .OK, let folder = panel.url {
-            await openProjectFolder(folder)
+            await openProjectFolder(folder, tileID: tileID)
         }
     }
 
-    func openProjectFolder(_ folder: URL) async {
+    /// Open `folder` as a new thread in a running Codex: the given account's
+    /// window, or the running shared one when no account is given. With several
+    /// Codex windows open, the link goes straight to the right process.
+    func openProjectFolder(_ folder: URL, tileID: String? = nil) async {
         guard !switching else { return }
         errorMessage = nil
         guard (try? folder.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true else {
             errorMessage = L10n.text("This project folder is unavailable. Check its location.")
             return
         }
-        let active = NSRunningApplication.runningApplications(withBundleIdentifier: Self.bundleID)
-            .filter { !$0.isTerminated }
-        guard active.count == 1, let desktop = active.first?.bundleURL else {
+        let running = runningByTile
+        let target: NSRunningApplication?
+        if let tileID { target = running[tileID] } else { target = runningShared.first?.app }
+        guard let target, let desktop = target.bundleURL else {
             errorMessage = L10n.text("Open one Codex account before opening a project folder.")
             return
         }
@@ -257,38 +352,84 @@ final class CodexAccounts {
         link.queryItems = [URLQueryItem(name: "path", value: folder.path)]
         link.percentEncodedQuery = link.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
         guard let url = link.url else { return }
+        if running.count > 1 {
+            // Several Codex windows: macOS would pick one at random, so deliver the
+            // link to this process directly (asks once for Automation permission).
+            if URLRouter.forward(url, toPID: target.processIdentifier) {
+                target.activate()
+            } else {
+                errorMessage = L10n.text("Could not open the project folder in Codex.")
+            }
+            return
+        }
         do {
-            _ = try await NSWorkspace.shared.open(
-                [url], withApplicationAt: desktop, configuration: NSWorkspace.OpenConfiguration()
-            )
+            _ = try await NSWorkspace.shared.open([url], withApplicationAt: desktop, configuration: NSWorkspace.OpenConfiguration())
         } catch {
             errorMessage = L10n.text("Could not open the project folder in Codex.")
         }
     }
 
-    func add(_ proposedName: String) -> Bool {
+    // MARK: Accounts
+
+    func add(_ proposedName: String, shared: Bool = true) -> Bool {
         let name = proposedName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty,
-              !accounts.contains(where: { $0.name.localizedCaseInsensitiveCompare(name) == .orderedSame })
-        else {
+        guard !name.isEmpty else {
             errorMessage = L10n.text("Enter a unique account name.")
             return false
         }
-        let next = accounts + [CodexAccount(id: UUID(), name: name)]
-        do {
-            defaults.set(try JSONEncoder().encode(next), forKey: Self.accountsKey)
-            defaults.set(storage.sharedHome.path, forKey: Self.homeKey)
-            accounts = next
-            errorMessage = nil
-            return true
-        } catch {
-            errorMessage = L10n.text("Could not save this account.")
+        // "Codex-B" / "Codex B" / "codex_b" are the same name to a person.
+        let key = CodexProfileStorage.nameKey(name)
+        if let clash = accounts.first(where: { CodexProfileStorage.nameKey($0.name) == key })
+            ?? (CodexProfileStorage.nameKey(existingAccountTitle) == key ? CodexAccount(id: UUID(), name: existingAccountTitle, shared: true) : nil) {
+            errorMessage = L10n.format("An account with a similar name already exists: %@", clash.name)
             return false
+        }
+        errorMessage = nil
+        save(accounts + [CodexAccount(id: UUID(), name: name, shared: shared)])
+        return errorMessage == nil
+    }
+
+    /// Remove an account: its own folder (login, desktop state, and a separate
+    /// account's own chats) is deleted; shared chats are never touched.
+    /// Refused while that account's Codex is running.
+    @discardableResult
+    func remove(tileID: String) -> Bool {
+        guard let account = accounts.first(where: { $0.id.uuidString == tileID }) else { return false }
+        errorMessage = nil
+        if runningByTile[tileID] != nil {
+            errorMessage = L10n.text("Quit this Codex account before removing it.")
+            return false
+        }
+        do {
+            try storage.remove(account.id)
+        } catch {
+            errorMessage = L10n.text("Could not remove this account's folder. Check its permissions and try again.")
+            return false
+        }
+        save(accounts.filter { $0.id != account.id })
+        launchStats.removeValue(forKey: tileID)
+        defaults.set(try? JSONEncoder().encode(launchStats), forKey: Self.launchStatsKey)
+        cpuHistory.removeValue(forKey: tileID)
+        memHistory.removeValue(forKey: tileID)
+        instances.removeAll { $0.accountID == account.id }
+        saveInstances()
+        return true
+    }
+
+    // MARK: Open / switch
+
+    /// Open / switch to a tile by id (the stock installation or a named account).
+    func open(tileID: String) async {
+        if tileID == CodexStat.stockID {
+            await open(nil)
+        } else if let account = accounts.first(where: { $0.id.uuidString == tileID }) {
+            await open(account)
         }
     }
 
-    /// Switch the running desktop rather than open two writers to the same
-    /// history. The existing app is asked to quit normally and may decline.
+    /// Separate accounts open alongside whatever is running. Shared accounts (and
+    /// the stock install) switch: the running shared one is asked to quit first,
+    /// so two writers never touch the same chat history.
     func open(_ account: CodexAccount?) async {
         guard !switching else { return }
         switching = true
@@ -298,71 +439,66 @@ final class CodexAccounts {
             errorMessage = L10n.text("Install the official ChatGPT desktop app to open Codex.")
             return
         }
-        let running = NSRunningApplication.runningApplications(withBundleIdentifier: Self.bundleID)
-            .filter { !$0.isTerminated }
-        guard running.count <= 1 else {
-            errorMessage = L10n.text("Close extra Codex windows before switching accounts.")
+        let tileID = account?.id.uuidString ?? CodexStat.stockID
+        if let app = runningByTile[tileID] {
+            app.activate()
             return
         }
-        let active = running.first
-        let activeID = active.flatMap { app in instance.flatMap { $0.matches(app) ? $0.accountID : nil } }
-        // If a managed instance was relaunched externally, its old PID cannot
-        // establish that the current process is the stock installation.
-        let sqlitePath = storage.sqliteHome.path
-        let currentStoreMatches = account == nil ? instance == nil : instance?.sqliteLocation == sqlitePath
-        let alreadyOpen = active != nil && activeID == account?.id && currentStoreMatches
+        let shared = account?.shared ?? true
+
+        if shared {
+            let others = runningShared
+            guard others.count <= 1 else {
+                errorMessage = L10n.text("Close extra Codex windows before switching accounts.")
+                return
+            }
+            if let active = others.first?.app {
+                guard active.terminate() else {
+                    errorMessage = L10n.text("Codex did not close. Save your work and try again.")
+                    return
+                }
+                for _ in 0..<60 where !active.isTerminated {
+                    try? await Task.sleep(for: .milliseconds(200))
+                }
+                guard active.isTerminated else {
+                    errorMessage = L10n.text("Codex did not close. Save your work and try again.")
+                    return
+                }
+            }
+        }
+
         let config = NSWorkspace.OpenConfiguration()
         config.activates = true
-        if !alreadyOpen, let account {
+        // Always a new process: with a separate account already running, opening
+        // the bundle would otherwise just bring that window forward.
+        config.createsNewApplicationInstance = true
+        if let account {
             do {
-                try storage.prepare(account.id)
+                if account.shared {
+                    try storage.prepare(account.id)
+                    try storage.restoreProjects(account.id)
+                } else {
+                    try storage.prepareIsolated(account.id)
+                }
             } catch {
                 errorMessage = L10n.text("Could not prepare shared Codex chats. Check the profile folder and try again.")
                 return
             }
             let desktopData = storage.desktopData(account.id).path
-            config.createsNewApplicationInstance = true
             config.environment = [
                 "CODEX_HOME": storage.profileHome(account.id).path,
-                "CODEX_SQLITE_HOME": sqlitePath,
+                "CODEX_SQLITE_HOME": account.shared ? storage.sqliteHome.path : storage.isolatedSqliteHome(account.id).path,
                 "CODEX_ELECTRON_USER_DATA_PATH": desktopData,
             ]
             config.arguments = ["--user-data-dir=\(desktopData)"]
         }
-
-        if let active, !alreadyOpen {
-            guard active.terminate() else {
-                errorMessage = L10n.text("Codex did not close. Save your work and try again.")
-                return
-            }
-            for _ in 0..<60 where !active.isTerminated {
-                try? await Task.sleep(for: .milliseconds(200))
-            }
-            guard active.isTerminated else {
-                errorMessage = L10n.text("Codex did not close. Save your work and try again.")
-                return
-            }
-        }
-
-        if alreadyOpen, let active {
-            active.activate()
-            return
-        }
-        if let account {
-            do {
-                try storage.restoreProjects(account.id)
-            } catch {
-                errorMessage = L10n.text("Could not restore the saved Codex projects.")
-                return
-            }
-        }
         do {
             let app = try await NSWorkspace.shared.openApplication(at: desktop, configuration: config)
-            recordLaunch(account?.id.uuidString ?? CodexStat.stockID)
-            instance = account.flatMap { selected in
-                app.launchDate.map { CodexInstance(pid: app.processIdentifier, launchedAt: $0, accountID: selected.id, sqliteLocation: sqlitePath) }
+            recordLaunch(tileID)
+            if let account, let launched = app.launchDate {
+                instances.append(CodexInstance(pid: app.processIdentifier, launchedAt: launched, accountID: account.id))
             }
-            defaults.set(instance.flatMap { try? JSONEncoder().encode($0) }, forKey: Self.instanceKey)
+            saveInstances()
         } catch {
             errorMessage = L10n.text("Could not open Codex. Try opening the account again.")
         }

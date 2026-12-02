@@ -4,16 +4,20 @@ import ProfilesCore
 /// New Codex account — the Codex twin of `NewProfileSheet`: a name field with a
 /// live avatar preview. `onCreate` returns an error message, or nil on success.
 public struct NewCodexAccountSheet: View {
-    let onCreate: (String) -> String?
+    /// (name, shared) → error message, or nil on success.
+    let onCreate: (String, Bool) -> String?
     let onCancel: () -> Void
     let snapshotText: String?
 
     @Environment(\.snapshotMode) private var snapshotMode
     @State private var text = ""
     @State private var error: String?
+    @State private var shared = true
 
-    public init(snapshotText: String? = nil, onCreate: @escaping (String) -> String?, onCancel: @escaping () -> Void) {
+    public init(snapshotText: String? = nil, snapshotShared: Bool = true,
+                onCreate: @escaping (String, Bool) -> String?, onCancel: @escaping () -> Void) {
         self.snapshotText = snapshotText
+        self._shared = State(initialValue: snapshotShared)
         self.onCreate = onCreate
         self.onCancel = onCancel
     }
@@ -23,13 +27,13 @@ public struct NewCodexAccountSheet: View {
 
     private func create() {
         guard canCreate else { return }
-        error = onCreate(trimmed)
+        error = onCreate(trimmed, shared)
     }
 
     public var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.lg) {
             SheetHeader(L10n.text("New Codex account"), icon: .terminal,
-                        subtitle: L10n.text("Each account signs in to ChatGPT separately the first time you open it. Chats and project folders are shared between accounts."),
+                        subtitle: L10n.text("Each account signs in to ChatGPT separately the first time you open it. Choose whether it shares chats with your normal Codex or keeps its own."),
                         tint: Product.codex.tint, product: .codex)
 
             HStack(spacing: Theme.Space.md) {
@@ -57,6 +61,13 @@ public struct NewCodexAccountSheet: View {
             .padding(Theme.Space.md)
             .groupedSurface(radius: 10)
 
+            VStack(spacing: Theme.Space.sm) {
+                modeOption(shared: true, title: L10n.text("Shared"),
+                           detail: L10n.text("Uses the same chats, project folders, AGENTS.md and skills as your normal Codex. Opening it switches out the other shared account."))
+                modeOption(shared: false, title: L10n.text("Separate"),
+                           detail: L10n.text("Its own chats, project folders, AGENTS.md and skills. Can run at the same time as your other Codex accounts."))
+            }
+
             if let error {
                 HStack(spacing: 6) {
                     Icon(.warning, size: 13)
@@ -81,5 +92,36 @@ public struct NewCodexAccountSheet: View {
         .padding(Theme.Space.xl)
         .frame(width: 440)
         .background(AmbientBackground())
+    }
+
+    private func modeOption(shared value: Bool, title: String, detail: String) -> some View {
+        let selected = shared == value
+        return Button { shared = value } label: {
+            HStack(alignment: .top, spacing: Theme.Space.md) {
+                Circle()
+                    .strokeBorder(selected ? Theme.accent : Theme.hairlineLit, lineWidth: selected ? 5 : 1.5)
+                    .frame(width: 16, height: 16)
+                    .padding(.top, 1)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Theme.text)
+                    Text(detail)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(Theme.text2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(Theme.Space.md)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(GlassPanel(radius: 10, tint: selected ? Theme.accent : nil))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(selected ? Theme.accent.opacity(0.5) : .clear, lineWidth: 1.5))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .pointerCursor()
+        .accessibilityIdentifier("codex-new-mode-\(value ? "shared" : "separate")")
     }
 }

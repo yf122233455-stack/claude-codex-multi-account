@@ -109,6 +109,7 @@ public struct ClaudeCompactRow: View {
                     }
                     .accessibilityIdentifier("card-\(idSlug)-remote")
                 }
+                ClaudeCodeButton(slug: stat.effSlug)
                 // The default instance never gets the drill-down (CLAUDE.md §5 contract
                 // for the stopped default: no Details, no clean tiers).
                 if !stat.isDefault {
@@ -140,7 +141,7 @@ public struct CodexCompactRow: View {
 
     private var subtitle: String {
         var parts = [L10n.text("Not running"),
-                     stat.isStock ? L10n.text("Default login") : L10n.text("Separate login")]
+                     stat.shared ? L10n.text("Shares chats & projects · switches") : L10n.text("Own chats & projects · runs alongside")]
         if !stat.last.isEmpty { parts.append(L10n.format("last %@", stat.last)) }
         return parts.joined(separator: " · ")
     }

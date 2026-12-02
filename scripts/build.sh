@@ -28,12 +28,14 @@ rm -rf dist && mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 cp src/Info.plist             "$APP/Contents/Info.plist"
 cp "$BIN"                     "$APP/Contents/MacOS/Profiles"
+# The shared-memory MCP server each Claude profile launches over stdio.
+cp "$(dirname "$BIN")/ProfilesMemoryMCP" "$APP/Contents/MacOS/ProfilesMemoryMCP"
 cp -R "$(dirname "$BIN")/Profiles_ProfilesUI.bundle" "$APP/Contents/Resources/"
 cp -R src/zh-Hans.lproj        "$APP/Contents/Resources/"
 cp LICENSE NOTICE THIRD_PARTY_NOTICES.md "$APP/Contents/Resources/"
 cp src/engine.sh             "$APP/Contents/Resources/engine.sh"
 cp src/badge-icon.applescript "$APP/Contents/Resources/badge-icon.applescript"
-chmod +x "$APP/Contents/MacOS/Profiles" "$APP/Contents/Resources/engine.sh"
+chmod +x "$APP/Contents/MacOS/Profiles" "$APP/Contents/MacOS/ProfilesMemoryMCP" "$APP/Contents/Resources/engine.sh"
 
 if command -v plutil >/dev/null 2>&1; then
     plutil -lint -s "$APP/Contents/Info.plist"

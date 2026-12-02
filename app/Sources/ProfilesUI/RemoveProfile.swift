@@ -47,7 +47,7 @@ public struct RemoveProfile: View {
     private var expandedForm: some View {
         VStack(alignment: .leading, spacing: Theme.Space.sm) {
             SectionHeader(L10n.text("Remove Profile…"), icon: .trash)
-            Text(L10n.text("Type the profile's name to remove it"))
+            Text(L10n.text("Type the profile's name to remove it (Tab fills it in)"))
                 .font(.system(size: 12))
                 .foregroundStyle(Theme.text2)
 
@@ -109,10 +109,10 @@ public struct RemoveProfile: View {
                     .foregroundStyle(Theme.text)
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else {
-                TextField(name, text: $typed)
-                    .textFieldStyle(.plain)
-                    .font(.system(size: 13, design: .monospaced))
-                    .foregroundStyle(Theme.text)
+                // Tab fills in the name (the placeholder). Removing still takes a
+                // separate click on "Remove Permanently", so it stays two steps.
+                TabCompletingField(text: $typed, placeholder: name, completion: name)
+                    .frame(height: 18)
             }
         }
         .padding(.horizontal, Theme.Space.sm)

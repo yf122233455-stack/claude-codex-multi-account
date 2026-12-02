@@ -31,6 +31,13 @@ public struct CodexSectionModel: Sendable, Equatable {
     }
 
     public var anyRunning: Bool { stats.contains { $0.running } }
+    /// A shared account (or the stock install) is running — the project menu's target.
+    public var anySharedRunning: Bool { stats.contains { $0.running && $0.shared } }
+
+    /// Opening `s` would switch out another shared account (only shared ones switch).
+    public func wouldSwitch(_ s: CodexStat) -> Bool {
+        s.shared && !s.running && stats.contains { $0.shared && $0.running && $0.id != s.id }
+    }
     public var runningCount: Int { stats.filter(\.running).count }
 }
 
@@ -41,6 +48,15 @@ public struct CodexSectionActions {
     public var add: () -> Void
     public var openProject: (String) -> Void
     public var chooseFolder: () -> Void
+    /// Per-account project folders (separate accounts have their own list).
+    public var projectsFor: (String) -> [CodexProjectItem]
+    /// Open a project folder in one specific running account.
+    public var openProjectIn: (String, String) -> Void
+    public var chooseFolderIn: (String) -> Void
+    /// Change an account between shared and separate storage.
+    public var setShared: (String, Bool) -> Void
+    /// Remove an account (after the typed-name confirmation).
+    public var remove: (String) -> Void
     public var dismissError: () -> Void
     /// Codex CLI in Terminal: (account id, folder path or nil for home).
     public var terminal: (String, String?) -> Void
@@ -52,6 +68,11 @@ public struct CodexSectionActions {
                 add: @escaping () -> Void = {},
                 openProject: @escaping (String) -> Void = { _ in },
                 chooseFolder: @escaping () -> Void = {},
+                projectsFor: @escaping (String) -> [CodexProjectItem] = { _ in [] },
+                openProjectIn: @escaping (String, String) -> Void = { _, _ in },
+                chooseFolderIn: @escaping (String) -> Void = { _ in },
+                setShared: @escaping (String, Bool) -> Void = { _, _ in },
+                remove: @escaping (String) -> Void = { _ in },
                 dismissError: @escaping () -> Void = {},
                 terminal: @escaping (String, String?) -> Void = { _, _ in },
                 terminalChooseFolder: @escaping (String) -> Void = { _ in }) {
@@ -60,6 +81,11 @@ public struct CodexSectionActions {
         self.add = add
         self.openProject = openProject
         self.chooseFolder = chooseFolder
+        self.projectsFor = projectsFor
+        self.openProjectIn = openProjectIn
+        self.chooseFolderIn = chooseFolderIn
+        self.setShared = setShared
+        self.remove = remove
         self.dismissError = dismissError
         self.terminal = terminal
         self.terminalChooseFolder = terminalChooseFolder
@@ -71,6 +97,14 @@ public struct CodexSectionActions {
                                       .action(L10n.text("Home Folder")) { terminal(id, nil) }]
         items += projects.map { p in .action(p.name) { terminal(id, p.id) } }
         items += [.separator, .action(L10n.text("Choose Folder…")) { terminalChooseFolder(id) }]
+        PopupMenu.show(items)
+    }
+
+    /// The project menu for one running account (its own list when separate).
+    @MainActor public func showProjectMenu(for tileID: String) {
+        var items: [PopupMenuItem] = projectsFor(tileID).map { p in .action(p.name) { openProjectIn(tileID, p.id) } }
+        if !items.isEmpty { items.append(.separator) }
+        items.append(.action(L10n.text("Choose Another Folder…")) { chooseFolderIn(tileID) })
         PopupMenu.show(items)
     }
 
@@ -111,6 +145,10 @@ public struct CodexCardView: View {
     }
 
     private var loginText: String { stat.isStock ? L10n.text("Default login") : L10n.text("Separate login") }
+    /// How this account stores chats and projects.
+    private var storageText: String {
+        stat.shared ? L10n.text("Shares chats & projects · switches") : L10n.text("Own chats & projects · runs alongside")
+    }
 
     public var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.md) {
@@ -130,6 +168,7 @@ public struct CodexCardView: View {
                         .foregroundStyle(Theme.text)
                         .lineLimit(1)
                     if stat.isStock { TagChip(L10n.text("Default")) }
+                    ModeChip(shared: stat.shared)
                 }
                 HStack(spacing: 6) {
                     StatusDot(running: stat.running, size: 7)
@@ -170,8 +209,8 @@ public struct CodexCardView: View {
                            series: mem.isEmpty ? [stat.mem] : mem, tint: Theme.memLine)
             }
             HStack(spacing: 6) {
-                Icon(.user, size: 12)
-                Text(loginText)
+                Icon(stat.shared ? .handles : .stack, size: 12)
+                Text(storageText)
                 Text(L10n.format("· opened %lld×", stat.opens))
                     .foregroundStyle(Theme.text3)
                     .monospacedDigit()
@@ -187,6 +226,8 @@ public struct CodexCardView: View {
         VStack(alignment: .leading, spacing: Theme.Space.md) {
             FactList([
                 .init(.user, L10n.text("Login"), loginText),
+                .init(stat.shared ? .handles : .stack, L10n.text("Chats & projects"),
+                      stat.shared ? L10n.text("Shared") : L10n.text("Separate")),
                 .init(.play, L10n.text("Opened"), "\(stat.opens)×"),
                 .init(.clock, L10n.text("Last opened"), stat.last.isEmpty ? "—" : stat.last),
             ])
@@ -243,11 +284,11 @@ public struct CodexSection: View {
                         .font(.system(size: 11))
                         .foregroundStyle(Theme.text2)
                 }
-                ActionCircle(.folder, model.anyRunning ? L10n.text("Open Project Folder")
+                ActionCircle(.folder, model.anySharedRunning ? L10n.text("Open Project Folder")
                                                        : L10n.text("Open one Codex account before opening a project folder.")) {
                     actions.showProjectMenu(model.projects)
                 }
-                .disabled(model.switching || !model.anyRunning)
+                .disabled(model.switching || !model.anySharedRunning)
                 .accessibilityIdentifier("codex-open-project-folder")
                 ActionCircle(.add, L10n.text("New Codex account")) { actions.add() }
                     .accessibilityIdentifier("codex-add-account")
@@ -260,7 +301,7 @@ public struct CodexSection: View {
             LazyVGrid(columns: columns, alignment: .leading, spacing: Theme.Space.lg) {
                 ForEach(Array(model.stats.filter(\.running).enumerated()), id: \.element.id) { i, s in
                     CodexCardView(stat: s, cpu: model.cpu[s.id] ?? [], mem: model.mem[s.id] ?? [],
-                                  otherRunning: model.anyRunning && !s.running, switching: model.switching,
+                                  otherRunning: model.wouldSwitch(s), switching: model.switching,
                                   projects: model.projects, actions: actions, fillsHeight: true)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                         .entrance(1 + i)
@@ -270,7 +311,7 @@ public struct CodexSection: View {
             let idle = model.stats.filter { !$0.running }
             if !idle.isEmpty {
                 CompactList(idle) { s in
-                    CodexCompactRow(stat: s, otherRunning: model.anyRunning, switching: model.switching,
+                    CodexCompactRow(stat: s, otherRunning: model.wouldSwitch(s), switching: model.switching,
                                     projects: model.projects, actions: actions)
                 }
                 .entrance(2)
@@ -296,5 +337,19 @@ public struct CodexSection: View {
         .padding(.vertical, Theme.Space.sm)
         .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.amber.opacity(0.1)))
         .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.amber.opacity(0.35), lineWidth: 1))
+    }
+}
+
+/// "Shared" / "Separate" tag next to a Codex account's name.
+public struct ModeChip: View {
+    let shared: Bool
+    public init(shared: Bool) { self.shared = shared }
+    public var body: some View {
+        Text(shared ? L10n.text("Shared") : L10n.text("Separate"))
+            .font(.system(size: 10, weight: .medium))
+            .foregroundStyle(shared ? Theme.secondary : Theme.accent)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 1)
+            .background(Capsule().fill((shared ? Theme.secondary : Theme.accent).opacity(0.13)))
     }
 }

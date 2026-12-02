@@ -112,7 +112,7 @@ enum SnapshotCases {
         let codexStats = [
             CodexStat(id: CodexStat.stockID, name: "Current Codex installation", running: true,
                       cpu: 31.5, mem: 860, procs: 9, opens: 41, last: "2026-06-21"),
-            CodexStat(id: "A", name: "Work", running: false, opens: 17, last: "2026-06-20"),
+            CodexStat(id: "A", name: "Work", running: false, opens: 17, last: "2026-06-20", shared: false),
             CodexStat(id: "B", name: "Personal", running: false, opens: 3, last: "2026-06-11"),
         ]
         let codexModel = CodexSectionModel(stats: codexStats,
@@ -145,8 +145,8 @@ enum SnapshotCases {
             KPIStripView(profiles: Fixtures.all, codex: codexStats, leaking: ["Research"])
                 .padding(Theme.Space.lg)
         })
-        cases.append(SnapshotCase("sheet-new-codex", size: CGSize(width: 440, height: 300)) {
-            NewCodexAccountSheet(snapshotText: "Client", onCreate: { _ in nil }, onCancel: {})
+        cases.append(SnapshotCase("sheet-new-codex", size: CGSize(width: 440, height: 460)) {
+            NewCodexAccountSheet(snapshotText: "Client", snapshotShared: false, onCreate: { _, _ in nil }, onCancel: {})
         })
         // The full window shell: quiet sidebar + a page, light and dark.
         func shell(_ page: DashboardPage) -> some View {
@@ -157,10 +157,17 @@ enum SnapshotCases {
                 DashboardContent(profiles: Fixtures.all, cards: cards, scrolls: false,
                                  codex: codexModel, page: page, totalMemoryMB: 16384)
             }
+            .environment(\.claudeCode, ClaudeCodeActions(projects: [], open: { _, _ in }, chooseFolder: { _ in }))
         }
         cases.append(SnapshotCase("shell-overview", size: CGSize(width: 1200, height: 860), tolerance: 0.01) { shell(.overview) })
         cases.append(SnapshotCase("shell-overview-dark", size: CGSize(width: 1200, height: 860), tolerance: 0.01, scheme: .dark) { shell(.overview) })
         cases.append(SnapshotCase("shell-claude-dark", size: CGSize(width: 1200, height: 860), tolerance: 0.01, scheme: .dark) { shell(.claude) })
+        cases.append(SnapshotCase("page-claude-only-default", size: CGSize(width: 980, height: 620), tolerance: 0.01) {
+            DashboardContent(profiles: Fixtures.all.filter(\.isDefault), cards: cards.filter { $0.stat.isDefault }, scrolls: false,
+                             codex: codexModel, page: .claude)
+                .environment(\.claudeCode, ClaudeCodeActions(projects: [], open: { _, _ in }, chooseFolder: { _ in }))
+                .frame(width: 980, height: 620)
+        })
         cases.append(SnapshotCase("shell-codex", size: CGSize(width: 1200, height: 860), tolerance: 0.01) { shell(.codex) })
         // The cool palette.
         cases.append(SnapshotCase("shell-overview-cool-dark", size: CGSize(width: 1200, height: 860), tolerance: 0.01,
@@ -304,12 +311,14 @@ enum SnapshotCases {
             SettingsSheet(
                 config: ProfileConfig(autoCleanThresholdMB: 1024, autoCloseIdleMin: 60, autoRestartLeakAt: 250),
                 routing: true,
+                sharedMemory: true,
                 onChange: { _, _ in }, onClose: {})
         })
         cases.append(SnapshotCase("sheet-settings-dark", size: CGSize(width: 480, height: 720), scheme: .dark) {
             SettingsSheet(
                 config: ProfileConfig(autoCleanThresholdMB: 1024, autoCloseIdleMin: 60, autoRestartLeakAt: 250),
                 routing: true,
+                sharedMemory: true,
                 onChange: { _, _ in }, onClose: {})
         })
 

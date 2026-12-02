@@ -51,6 +51,13 @@ public struct CodexDetailView: View {
                 .entrance(3)
             aboutCard
                 .entrance(4)
+            if !stat.isStock {
+                // Same typed-name confirmation as Claude profiles (Tab fills it in).
+                RemoveProfile(name: stat.name) { actions.remove(stat.id) }
+                    .disabled(stat.running)
+                    .help(stat.running ? L10n.text("Quit this Codex account before removing it.") : "")
+                    .entrance(5)
+            }
             Spacer(minLength: 0)
         }
         .padding(Theme.Space.xxl)
@@ -121,7 +128,7 @@ public struct CodexDetailView: View {
             }
             .accessibilityIdentifier("codex-detail-cli-\(stat.id)")
             if stat.running {
-                ActionCircle(.folder, L10n.text("Open Project Folder")) { actions.showProjectMenu(projects) }
+                ActionCircle(.folder, L10n.text("Open Project Folder")) { actions.showProjectMenu(for: stat.id) }
                     .accessibilityIdentifier("codex-detail-project-\(stat.id)")
             }
             Spacer(minLength: 0)
@@ -150,6 +157,8 @@ public struct CodexDetailView: View {
                   alignment: .leading, spacing: Theme.Space.md) {
             cell(.activity, L10n.text("Procs"), stat.running ? "\(stat.procs)" : "—")
             cell(.user, L10n.text("Login"), loginText)
+            cell(stat.shared ? .handles : .stack, L10n.text("Chats & projects"),
+                 stat.shared ? L10n.text("Shared") : L10n.text("Separate"))
             cell(.play, L10n.text("Opened"), "\(stat.opens)×")
             cell(.clock, L10n.text("Last opened"), stat.last.isEmpty ? "—" : stat.last)
         }
@@ -179,15 +188,36 @@ public struct CodexDetailView: View {
 
     // MARK: About
 
+    private var aboutText: String {
+        if stat.isStock {
+            return L10n.text("This is your normal Codex installation and its usual login. Shared accounts use its chats and projects. The CLI button runs codex with the same login.")
+        }
+        return stat.shared
+            ? L10n.text("Shared: this account signs in separately but uses the same chats, project folders, AGENTS.md and skills as your normal Codex. Only one shared account runs at a time — opening another switches. The CLI button uses this same login.")
+            : L10n.text("Separate: this account has its own login, chats, project folders, AGENTS.md and skills, and can run at the same time as your other Codex accounts. The CLI button uses this same login.")
+    }
+
     private var aboutCard: some View {
         VStack(alignment: .leading, spacing: Theme.Space.sm) {
             SectionHeader(L10n.text("How this account works"), icon: .info)
-            Text(stat.isStock
-                 ? L10n.text("This is your normal Codex installation and its usual login. The CLI button runs codex with the same login.")
-                 : L10n.text("This account signs in separately, inside its own folder. Chats and project folders are shared with your other Codex accounts. The CLI button runs codex with this same login."))
+            Text(aboutText)
                 .font(.system(size: 12))
                 .foregroundStyle(Theme.text2)
                 .fixedSize(horizontal: false, vertical: true)
+            if !stat.isStock {
+                HStack(spacing: Theme.Space.sm) {
+                    ModeChip(shared: stat.shared)
+                    Spacer(minLength: 0)
+                    Button(stat.shared ? L10n.text("Make Separate") : L10n.text("Make Shared")) {
+                        actions.setShared(stat.id, !stat.shared)
+                    }
+                    .buttonStyle(PillButtonStyle(.neutral, compact: true))
+                    .disabled(stat.running || switching)
+                    .help(stat.running ? L10n.text("Quit this Codex account before changing how it stores chats.") : "")
+                    .accessibilityIdentifier("codex-detail-mode-\(stat.id)")
+                }
+                .padding(.top, 4)
+            }
         }
         .padding(Theme.Space.lg)
         .frame(maxWidth: .infinity, alignment: .leading)

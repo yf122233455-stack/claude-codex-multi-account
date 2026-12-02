@@ -131,6 +131,10 @@ public struct DashboardContent: View {
                         }
                     }
                 }
+                if profiles.allSatisfy(\.isDefault) {
+                    NoProfilesHint(onNewProfile: onNewProfile)
+                        .entrance(1 + runningCards.count)
+                }
                 if !idleProfiles.isEmpty {
                     VStack(alignment: .leading, spacing: Theme.Space.sm) {
                         Text(L10n.text("Not running")).eyebrow()
@@ -145,11 +149,11 @@ public struct DashboardContent: View {
             VStack(alignment: .leading, spacing: Theme.Space.xl) {
                 PageHeader("Codex", summary: codexSummary) {
                     if let codex {
-                        ActionCircle(.folder, codex.anyRunning ? L10n.text("Open Project Folder")
+                        ActionCircle(.folder, codex.anySharedRunning ? L10n.text("Open Project Folder")
                                                               : L10n.text("Open one Codex account before opening a project folder.")) {
                             codexActions.showProjectMenu(codex.projects)
                         }
-                        .disabled(codex.switching || !codex.anyRunning)
+                        .disabled(codex.switching || !codex.anySharedRunning)
                         .accessibilityIdentifier("codex-open-project-folder")
                     }
                     ActionCircle(.add, L10n.text("New Codex account")) { codexActions.add() }
@@ -188,5 +192,35 @@ public struct DashboardContent: View {
             }
         }
         .background(AmbientBackground())
+    }
+}
+
+/// The Claude page's onboarding hint while only the default Claude exists: a
+/// quiet card under the default instance instead of a full-page empty state.
+struct NoProfilesHint: View {
+    let onNewProfile: () -> Void
+
+    var body: some View {
+        HStack(spacing: Theme.Space.md) {
+            Icon(.logo, size: 22, style: .outline)
+                .foregroundStyle(Theme.accent)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(L10n.text("No profiles yet"))
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Theme.text)
+                Text(L10n.text("No profiles yet — create one to run a second Claude account."))
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.text2)
+            }
+            Spacer(minLength: Theme.Space.md)
+            Button(action: onNewProfile) {
+                IconLabel(L10n.text("New Profile"), icon: .add, size: 13)
+            }
+            .buttonStyle(PillButtonStyle(.prominentCoral))
+            .accessibilityIdentifier("empty-new-profile")
+        }
+        .cardChrome()
+        .accessibilityIdentifier("empty-state")
     }
 }

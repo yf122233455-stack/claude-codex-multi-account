@@ -184,6 +184,7 @@ public struct ProfileDetailView: View {
                 ActionCircle(.window, L10n.text("Show Window"), kind: .primary) { onShowWindow(stat.effSlug) }
                     .accessibilityIdentifier("detail-\(stat.effSlug)-showwindow")
                 remoteButton
+                ClaudeCodeButton(slug: stat.effSlug)
                 ActionCircle(.throttle, L10n.text("Throttle CPU")) { onAction(.throttle) }
                     .accessibilityIdentifier("detail-\(stat.effSlug)-throttle")
                 ActionCircle(.restart, L10n.text("Restart")) { onAction(.restart) }
@@ -193,6 +194,7 @@ public struct ProfileDetailView: View {
                 ActionCircle(.play, L10n.text("Open"), kind: .primary) { onOpen(stat.effSlug) }
                     .accessibilityIdentifier("detail-\(stat.effSlug)-open")
                 remoteButton
+                ClaudeCodeButton(slug: stat.effSlug)
             }
             Spacer(minLength: 0)
         }
