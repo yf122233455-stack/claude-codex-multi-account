@@ -78,6 +78,14 @@ public struct DashboardContent: View {
 
     private let columns = [GridItem(.adaptive(minimum: 300), spacing: Theme.Space.lg)]
 
+    @Environment(\.claudeCLI) private var claudeCLI
+    @Environment(\.claudeUsage) private var claudeUsage
+
+    /// Profiles with a running Claude Code CLI, in dashboard order.
+    private var claudeCLIProfiles: [ProfileStat] {
+        profiles.filter { claudeCLI[$0.effSlug] != nil }
+    }
+
     private var claudeSummary: String {
         L10n.format("%lld accounts · %lld running", profiles.count, profiles.filter(\.running).count)
     }
@@ -117,7 +125,7 @@ public struct DashboardContent: View {
                     }
                     .accessibilityIdentifier("fleet-leak-alert")
                 }
-                if !runningCards.isEmpty {
+                if !runningCards.isEmpty || !claudeCLIProfiles.isEmpty {
                     LazyVGrid(columns: columns, alignment: .leading, spacing: Theme.Space.lg) {
                         ForEach(Array(runningCards.enumerated()), id: \.element.id) { i, m in
                             ProfileCardView(stat: m.stat, cpu: m.cpu, mem: m.mem,
@@ -128,6 +136,17 @@ public struct DashboardContent: View {
                                             fillsHeight: true)
                                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                                 .entrance(1 + i)
+                        }
+                        // Claude Code in terminals: cards of their own, beside the desktop ones.
+                        ForEach(claudeCLIProfiles) { p in
+                            if let session = claudeCLI[p.effSlug] {
+                                CLICardView(name: p.displayName, tool: "Claude Code", session: session,
+                                            quota: claudeUsage[p.effSlug]) {
+                                    ClaudeCodeButton(slug: p.effSlug)
+                                }
+                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                                .entrance(1 + runningCards.count)
+                            }
                         }
                     }
                 }

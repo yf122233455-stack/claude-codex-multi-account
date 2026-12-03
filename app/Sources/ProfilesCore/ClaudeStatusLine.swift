@@ -108,3 +108,61 @@ public enum ClaudeStatusLine {
         return enabled ? .installed : .removed
     }
 }
+
+// MARK: - Live Claude Code (CLI) sessions per profile
+
+/// Which Claude Code CLI sessions are running for a profile. The status-line
+/// helper runs inside each session, walks up to the `claude` process that
+/// spawned it and drops a marker file named by that pid in
+/// `<configDir>/profiles-cli/`. The dashboard counts markers whose process is
+/// still a live `claude`. Nothing reads other processes' environment.
+public enum ClaudeCLISessions {
+    public static let folderName = "profiles-cli"
+
+    public static func folder(in configDir: URL) -> URL {
+        configDir.appendingPathComponent(folderName, isDirectory: true)
+    }
+
+    /// Walk up from `start` to the nearest ancestor named `claude`.
+    /// `info(pid)` returns that process's parent pid and executable name.
+    public static func claudeAncestor(of start: Int32, maxDepth: Int = 8,
+                                      info: (Int32) -> (ppid: Int32, name: String)?) -> Int32? {
+        var pid = start
+        for _ in 0..<maxDepth {
+            guard pid > 1, let i = info(pid) else { return nil }
+            if isClaudeName(i.name) { return pid }
+            pid = i.ppid
+        }
+        return nil
+    }
+
+    /// The CLI binary is `claude` (an executable path or just the name).
+    public static func isClaudeName(_ name: String) -> Bool {
+        (name as NSString).lastPathComponent == "claude"
+    }
+
+    /// Record a running session (idempotent).
+    public static func mark(pid: Int32, in configDir: URL) {
+        let dir = folder(in: configDir)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let file = dir.appendingPathComponent(String(pid))
+        if !FileManager.default.fileExists(atPath: file.path) {
+            FileManager.default.createFile(atPath: file.path, contents: nil)
+        }
+    }
+
+    /// Pids of sessions still alive (`isAlive(pid)` = a live `claude` process).
+    /// Markers of ended sessions are removed (only files in our own folder,
+    /// named by a number).
+    public static func live(in configDir: URL, isAlive: (Int32) -> Bool) -> [Int32] {
+        let dir = folder(in: configDir)
+        guard let names = try? FileManager.default.contentsOfDirectory(atPath: dir.path) else { return [] }
+        var out: [Int32] = []
+        for name in names {
+            guard let pid = Int32(name), pid > 1 else { continue }
+            if isAlive(pid) { out.append(pid) }
+            else { try? FileManager.default.removeItem(at: dir.appendingPathComponent(name)) }
+        }
+        return out.sorted()
+    }
+}

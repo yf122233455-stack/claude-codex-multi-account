@@ -47,6 +47,10 @@ public struct CodexDetailView: View {
             } else {
                 notRunningNote
             }
+            if let c = stat.cli {
+                CLIUsageLine("Codex CLI", usage: c)
+                    .entrance(3)
+            }
             usageCard
                 .entrance(3)
             statStrip

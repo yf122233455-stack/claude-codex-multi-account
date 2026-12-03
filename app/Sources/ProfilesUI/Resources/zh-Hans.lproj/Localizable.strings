@@ -359,3 +359,12 @@
 "Shared: claude --resume in this profile lists every Claude Code conversation on this Mac. Its login stays its own." = "共享：在这个账号里 claude --resume 能看到这台 Mac 上所有 Claude Code 对话，登录仍是这个账号自己的。";
 "Separate: this profile's Claude Code keeps its own conversations and project list. Your shared conversations are untouched." = "独立：这个账号的 Claude Code 使用自己的对话记录和项目列表，共享的对话保持不变。";
 "This profile's Claude Code already has its own conversations, so it can't share the common ones." = "这个账号的 Claude Code 已经有自己的对话记录，不能改为共享。";
+"Claude Code ×%lld" = "Claude Code ×%lld";
+"%lld Claude Code session(s) running in a terminal with this account" = "这个账号有 %lld 个 Claude Code 会话正在终端里运行";
+"Claude Code ×%lld running" = "Claude Code 运行中 ×%lld";
+"Claude Code running" = "Claude Code 运行中";
+"Command-line sessions running in a terminal with this account" = "用这个账号在终端里运行的命令行会话";
+"%@ running" = "%@ 运行中";
+"Command line" = "命令行";
+"Running · %lld sessions" = "运行中 · %lld 个会话";
+"Running · 1 session" = "运行中 · 1 个会话";

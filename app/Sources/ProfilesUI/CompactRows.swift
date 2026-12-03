@@ -9,12 +9,15 @@ struct CompactRowShell<Trailing: View>: View {
     let title: String
     let tag: String?
     let subtitle: String
+    let running: Bool
     let trailing: Trailing
 
-    init(title: String, tag: String? = nil, subtitle: String, @ViewBuilder trailing: () -> Trailing) {
+    init(title: String, tag: String? = nil, subtitle: String, running: Bool = false,
+         @ViewBuilder trailing: () -> Trailing) {
         self.title = title
         self.tag = tag
         self.subtitle = subtitle
+        self.running = running
         self.trailing = trailing()
     }
 
@@ -29,7 +32,7 @@ struct CompactRowShell<Trailing: View>: View {
                     if let tag { TagChip(tag) }
                 }
                 HStack(spacing: 5) {
-                    StatusDot(running: false, size: 6)
+                    StatusDot(running: running, size: 6)
                     Text(subtitle)
                         .font(.system(size: 11.5))
                         .monospacedDigit()
@@ -94,6 +97,7 @@ public struct ClaudeCompactRow: View {
 
     private var subtitle: String {
         let usage = CodexUsageView.summary(claudeUsage[stat.effSlug])
+
         if stat.isDefault {
             return ([L10n.text("Stopped · default instance is protected")] + [usage].compactMap { $0 }).joined(separator: " · ")
         }

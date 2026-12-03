@@ -104,9 +104,10 @@ struct ProfilesApp: App {
             .preferredColorScheme(appearance.colorScheme)
             .environment(\.claudeCode, claudeCodeActions)
             .environment(\.claudeUsage, claudeCode.usage)
+            .environment(\.claudeCLI, claudeCode.cliSessions)
             // Each stats tick: pick up limits the profiles' status lines saved.
             .onChange(of: store.profiles) { _, fresh in
-                claudeCode.refreshUsage(fresh.map(\.effSlug))
+                claudeCode.refreshUsage(fresh.map(\.effSlug), table: codexAccounts.lastTable)
             }
             // New / removed profiles: link their Claude Code history and keep the
             // shared-memory registration in step with the setting.

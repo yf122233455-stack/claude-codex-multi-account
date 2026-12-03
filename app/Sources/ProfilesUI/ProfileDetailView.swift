@@ -85,6 +85,7 @@ public struct ProfileDetailView: View {
 
     @Environment(\.claudeUsage) private var claudeUsage
     @Environment(\.claudeCode) private var claudeCode
+    @Environment(\.claudeCLI) private var claudeCLI
     @State private var claudeCodeError: String?
     /// Bumped after a switch so the card re-reads the mode.
     @State private var modeVersion = 0
@@ -110,6 +111,7 @@ public struct ProfileDetailView: View {
                 .font(.system(size: 12))
                 .foregroundStyle(Theme.text2)
                 .fixedSize(horizontal: false, vertical: true)
+            if let c = claudeCLI[stat.effSlug] { CLIUsageLine("Claude Code", usage: c.usage) }
             if let claudeCodeError {
                 HStack(spacing: 6) {
                     Icon(.warning, size: 12)

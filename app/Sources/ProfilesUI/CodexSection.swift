@@ -19,9 +19,13 @@ public struct CodexSectionModel: Sendable, Equatable {
     public var projects: [CodexProjectItem]
     public var switching: Bool
     public var error: String?
+    /// Codex CLI sessions per tile id (shown in their own "Command line" section).
+    public var cli: [String: CLISession]
 
     public init(stats: [CodexStat], cpu: [String: [Double]] = [:], mem: [String: [Double]] = [:],
-                projects: [CodexProjectItem] = [], switching: Bool = false, error: String? = nil) {
+                projects: [CodexProjectItem] = [], switching: Bool = false, error: String? = nil,
+                cli: [String: CLISession] = [:]) {
+        self.cli = cli
         self.stats = stats
         self.cpu = cpu
         self.mem = mem
@@ -299,7 +303,8 @@ public struct CodexSection: View {
             if let error = model.error {
                 errorBanner(error)
             }
-            if model.anyRunning {
+            let cliStats = model.stats.filter { model.cli[$0.id] != nil }
+            if model.anyRunning || !cliStats.isEmpty {
             LazyVGrid(columns: columns, alignment: .leading, spacing: Theme.Space.lg) {
                 ForEach(Array(model.stats.filter(\.running).enumerated()), id: \.element.id) { i, s in
                     CodexCardView(stat: s, cpu: model.cpu[s.id] ?? [], mem: model.mem[s.id] ?? [],
@@ -307,6 +312,18 @@ public struct CodexSection: View {
                                   projects: model.projects, actions: actions, fillsHeight: true)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                         .entrance(1 + i)
+                }
+                // Codex CLI sessions get their own cards in the same grid.
+                ForEach(cliStats) { s in
+                    if let session = model.cli[s.id] {
+                        CLICardView(name: s.name, tool: "Codex CLI", session: session, quota: s.usage) {
+                            ActionCircle(.terminal, L10n.text("Open the Codex CLI as this account in Terminal")) {
+                                actions.showTerminalMenu(s.id, projects: model.projects)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        .entrance(2)
+                    }
                 }
             }
             }

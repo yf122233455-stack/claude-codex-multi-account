@@ -69,6 +69,19 @@ final class ClaudeCodeLauncher {
     }
     /// Claude usage limits by profile slug, as each profile's status line saved them.
     private(set) var usage: [String: CodexUsage] = [:]
+    /// Live Claude Code CLI sessions by profile slug (count), from the markers the
+    /// status line leaves for each running `claude`.
+    private(set) var cliSessions: [String: CLISession] = [:]
+    private var cliCPU: [String: [Double]] = [:]
+    private var cliMem: [String: [Double]] = [:]
+
+    /// A pid that is a live process named `claude` (libproc; no environment read).
+    nonisolated static func isLiveClaude(_ pid: Int32) -> Bool {
+        guard kill(pid, 0) == 0 || errno == EPERM else { return false }
+        var buf = [CChar](repeating: 0, count: 256)
+        guard proc_name(pid, &buf, UInt32(buf.count)) > 0 else { return false }
+        return ClaudeCLISessions.isClaudeName(String(cString: buf))
+    }
     /// Profiles whose Claude Code already has its own status line (left alone, so
     /// no usage numbers for them).
     private(set) var foreignStatusLine: Set<String> = []
@@ -112,12 +125,24 @@ final class ClaudeCodeLauncher {
     }
 
     /// Re-read the saved limits (tiny files, one per profile).
-    func refreshUsage(_ slugs: [String]) {
+    func refreshUsage(_ slugs: [String], table: ProcessTable? = nil) {
         var next: [String: CodexUsage] = [:]
         for slug in slugs {
             if let u = ClaudeStatusLine.read(in: storage.profileHome(slug)) { next[slug] = u }
         }
         if next != usage { usage = next }
+        var live: [String: CLIUsage] = [:]
+        for slug in slugs {
+            let pids = ClaudeCLISessions.live(in: storage.profileHome(slug), isAlive: Self.isLiveClaude)
+            guard !pids.isEmpty else { continue }
+            // CPU / memory of each session's tree when a fresh `ps` table is at hand.
+            live[slug] = table?.usage(of: pids) ?? CLIUsage(sessions: pids.count, cpu: 0, memMB: 0)
+        }
+        // Sparkline history only advances on ticks that came with a `ps` table.
+        let sessions = table == nil
+            ? live.mapValues { CLISession(usage: $0) }
+            : CLISession.fold(live, cpu: &cliCPU, mem: &cliMem)
+        if sessions != cliSessions { cliSessions = sessions }
     }
 
     func open(slug: String, name: String, folder: URL?) async {

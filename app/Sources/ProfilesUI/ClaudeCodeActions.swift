@@ -1,4 +1,5 @@
 import SwiftUI
+import ProfilesCore
 
 /// Claude Code (CLI) actions for a Claude profile: open Terminal running
 /// `claude` as that profile's account, in the home folder, a recent project, or
@@ -35,6 +36,57 @@ public struct ClaudeCodeActions {
         items += (projectsFor?(slug) ?? projects).map { p in .action(p.name) { open(slug, p.id) } }
         items += [.separator, .action(L10n.text("Choose Folder…")) { chooseFolder(slug) }]
         PopupMenu.show(items)
+    }
+}
+
+/// Running Claude Code CLI sessions by profile slug (CPU / memory of their trees).
+private struct ClaudeCLIKey: EnvironmentKey {
+    static let defaultValue: [String: CLISession] = [:]
+}
+
+public extension EnvironmentValues {
+    var claudeCLI: [String: CLISession] {
+        get { self[ClaudeCLIKey.self] }
+        set { self[ClaudeCLIKey.self] = newValue }
+    }
+}
+
+/// One line for an account's terminal sessions: "● Claude Code ×2   CPU 3.1% · 210 MB".
+public struct CLIUsageLine: View {
+    let title: String
+    let usage: CLIUsage
+
+    public init(_ title: String, usage: CLIUsage) {
+        self.title = title
+        self.usage = usage
+    }
+
+    public var body: some View {
+        HStack(spacing: 6) {
+            Circle().fill(Theme.mint).frame(width: 6, height: 6)
+            Icon(.terminal, size: 12)
+            Text(usage.sessions > 1 ? "\(title) ×\(usage.sessions)" : title)
+                .foregroundStyle(Theme.text)
+                .lineLimit(1)
+            Spacer(minLength: 6)
+            Text("CPU \(formatCPU(usage.cpu))")
+            Text("·").foregroundStyle(Theme.text3)
+            Text(formatMemoryMB(usage.memMB))
+        }
+        .font(.system(size: 11))
+        .monospacedDigit()
+        .foregroundStyle(Theme.text2)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.mint.opacity(0.09)))
+        .help(L10n.text("Command-line sessions running in a terminal with this account"))
+        .accessibilityIdentifier("cli-running")
+    }
+
+    /// "Claude Code running · 3.1% · 210 MB" for one-line rows.
+    public static func summary(_ title: String, _ u: CLIUsage) -> String {
+        let name = u.sessions > 1 ? "\(title) ×\(u.sessions)" : title
+        return L10n.format("%@ running", name) + " · \(formatCPU(u.cpu)) · \(formatMemoryMB(u.memMB))"
     }
 }
 

@@ -117,14 +117,18 @@ enum SnapshotCases {
         }
         let codexStats = [
             CodexStat(id: CodexStat.stockID, name: "Current Codex installation", running: true,
-                      cpu: 31.5, mem: 860, procs: 9, opens: 41, last: "2026-06-21", usage: usage(12, 76)),
+                      cpu: 31.5, mem: 860, procs: 9, opens: 41, last: "2026-06-21", usage: usage(12, 76),
+                      cli: CLIUsage(sessions: 1, cpu: 4.2, memMB: 236)),
             CodexStat(id: "A", name: "Work", running: false, opens: 17, last: "2026-06-20", shared: false,
                       usage: usage(3, 94)),
             CodexStat(id: "B", name: "Personal", running: false, opens: 3, last: "2026-06-11"),
         ]
         let codexModel = CodexSectionModel(stats: codexStats,
                                            cpu: [CodexStat.stockID: Fixtures.cpuSeries.map { $0 * 0.7 }],
-                                           mem: [CodexStat.stockID: Fixtures.memSeries.map { $0 * 0.4 }])
+                                           mem: [CodexStat.stockID: Fixtures.memSeries.map { $0 * 0.4 }],
+                                           cli: ["A": CLISession(usage: CLIUsage(sessions: 2, cpu: 9.8, memMB: 342),
+                                                                 cpu: Fixtures.cpuSeries.map { $0 * 0.3 },
+                                                                 mem: Fixtures.memSeries.map { $0 * 0.25 })])
         cases.append(SnapshotCase("codex-section", size: CGSize(width: 1080, height: 440)) {
             CodexSection(model: codexModel)
                 .padding(Theme.Space.xxl)
@@ -163,6 +167,7 @@ enum SnapshotCases {
                 Rectangle().fill(Theme.hairline).frame(width: 1)
                 DashboardContent(profiles: Fixtures.all, cards: cards, scrolls: false,
                                  codex: codexModel, page: page, totalMemoryMB: 16384)
+                    .frame(maxHeight: .infinity, alignment: .top)
             }
             .environment(\.claudeCode, ClaudeCodeActions(projects: [], open: { _, _ in }, chooseFolder: { _ in }))
         }
@@ -175,12 +180,18 @@ enum SnapshotCases {
                 .environment(\.claudeCode, ClaudeCodeActions(projects: [], open: { _, _ in }, chooseFolder: { _ in }))
                 .frame(width: 980, height: 620)
         })
-        cases.append(SnapshotCase("page-claude-usage", size: CGSize(width: 1080, height: 1100), tolerance: 0.01) {
+        cases.append(SnapshotCase("page-claude-usage", size: CGSize(width: 1080, height: 1500), tolerance: 0.01) {
             DashboardContent(profiles: Fixtures.all, cards: cards, scrolls: false, codex: codexModel, page: .claude)
                 .environment(\.claudeCode, ClaudeCodeActions(projects: [], open: { _, _ in }, chooseFolder: { _ in },
                                                               isShared: { $0 != "business" }))
                 .environment(\.claudeUsage, ["default": usage(41, 63), "research": usage(93, 88), "business": usage(8, 22)])
-                .frame(width: 1080, height: 1100)
+                .environment(\.claudeCLI, ["research": CLISession(usage: CLIUsage(sessions: 2, cpu: 6.4, memMB: 412),
+                                                                 cpu: Fixtures.cpuSeries.map { $0 * 0.2 },
+                                                                 mem: Fixtures.memSeries.map { $0 * 0.3 }),
+                                            "clientx": CLISession(usage: CLIUsage(sessions: 1, cpu: 1.2, memMB: 188),
+                                                                  cpu: Fixtures.cpuSeries.map { $0 * 0.05 },
+                                                                  mem: Fixtures.memSeries.map { $0 * 0.15 })])
+                .frame(width: 1080, height: 1500, alignment: .top)
         })
         cases.append(SnapshotCase("shell-codex", size: CGSize(width: 1200, height: 860), tolerance: 0.01) { shell(.codex) })
         // The cool palette.

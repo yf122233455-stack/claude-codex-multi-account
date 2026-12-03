@@ -65,6 +65,13 @@ final class CodexAccounts {
     /// where it stood. Read from Codex's own session files (see `CodexUsageReader`).
     private(set) var usage: [String: CodexUsage] = [:]
     private var usageReadAt = Date.distantPast
+    /// Running Codex CLI sessions per tile id (CPU / memory of their trees).
+    private(set) var cli: [String: CLIUsage] = [:]
+    private(set) var cliSessions: [String: CLISession] = [:]
+    private var cliCPU: [String: [Double]] = [:]
+    private var cliMem: [String: [Double]] = [:]
+    /// The last `ps` table (shared with the Claude side for its CLI sessions).
+    private(set) var lastTable: ProcessTable?
     /// Starts of shared desktops (ours and any seen running), to credit usage events.
     private var launchLog: [CodexLaunchMark] = []
 
@@ -164,7 +171,7 @@ final class CodexAccounts {
             return CodexStat(id: id, name: name, running: running[id] != nil,
                              cpu: m?.cpu ?? 0, mem: m?.mem ?? 0, procs: m?.procs ?? 0,
                              opens: l?.opens ?? 0, last: l?.last ?? "", shared: shared,
-                             usage: usage[id])
+                             usage: usage[id], cli: cli[id])
         }
     }
 
@@ -175,11 +182,10 @@ final class CodexAccounts {
         defer { sampling = false }
         await refreshUsage()
         let running = runningByTile
-        guard !running.isEmpty else { live = [:]; return }
         let table = await Task.detached { () -> ProcessTable in
             let p = Process()
             p.executableURL = URL(fileURLWithPath: "/bin/ps")
-            p.arguments = ["-axo", "pid=,ppid=,pcpu=,rss="]
+            p.arguments = ProcessTable.psArguments
             let out = Pipe()
             p.standardOutput = out
             p.standardError = FileHandle.nullDevice
@@ -188,6 +194,9 @@ final class CodexAccounts {
             p.waitUntilExit()
             return ProcessTable.parse(String(decoding: data, as: UTF8.self))
         }.value
+        lastTable = table
+        await sampleCLI(table)
+        guard !running.isEmpty else { live = [:]; return }
         var next: [String: (cpu: Double, mem: Double, procs: Int)] = [:]
         for (id, app) in running {
             let t = table.totals(app.processIdentifier)
@@ -199,6 +208,52 @@ final class CodexAccounts {
             if memHistory[id]!.count > Self.historyLen { memHistory[id]!.removeFirst(memHistory[id]!.count - Self.historyLen) }
         }
         live = next
+    }
+
+    // MARK: Codex CLI sessions
+
+    /// Which account each running Codex CLI process belongs to (pid → tile id,
+    /// nil = not one of ours). A process keeps its home for life, so `lsof` runs
+    /// once per new pid.
+    private var cliOwner: [Int32: String?] = [:]
+
+    /// Attribute running `codex` CLI processes to accounts by the lock file each
+    /// keeps under its CODEX_HOME, then total their CPU / memory.
+    private func sampleCLI(_ table: ProcessTable) async {
+        let procs = table.codexCLIProcesses()
+        let alive = Set(procs.map(\.pid))
+        cliOwner = cliOwner.filter { alive.contains($0.key) }
+        let homes = [(id: CodexStat.stockID, path: storage.sharedHome.path)]
+            + accounts.map { (id: $0.id.uuidString, path: storage.profileHome($0.id).path) }
+        let fresh = procs.map(\.pid).filter { cliOwner[$0] == nil }
+        if !fresh.isEmpty {
+            let found = await Task.detached { () -> [(Int32, String?)] in
+                fresh.map { pid in (pid, codexCLIOwner(openFiles: Self.openFiles(pid), homes: homes)) }
+            }.value
+            for (pid, owner) in found { cliOwner[pid] = .some(owner) }
+        }
+        var roots: [String: [Int32]] = [:]
+        for p in procs { if case .some(.some(let id)) = cliOwner[p.pid] { roots[id, default: []].append(p.root) } }
+        var next: [String: CLIUsage] = [:]
+        for (id, r) in roots { if let u = table.usage(of: r) { next[id] = u } }
+        if next != cli { cli = next }
+        let sessions = CLISession.fold(next, cpu: &cliCPU, mem: &cliMem)
+        if sessions != cliSessions { cliSessions = sessions }
+    }
+
+    /// Paths of a process's open files (`lsof -Fn`, names only).
+    nonisolated private static func openFiles(_ pid: Int32) -> [String] {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/sbin/lsof")
+        p.arguments = ["-w", "-n", "-P", "-Fn", "-p", String(pid)]
+        let out = Pipe()
+        p.standardOutput = out
+        p.standardError = FileHandle.nullDevice
+        guard (try? p.run()) != nil else { return [] }
+        let data = out.fileHandleForReading.readDataToEndOfFile()
+        p.waitUntilExit()
+        return String(decoding: data, as: UTF8.self).split(separator: "\n")
+            .compactMap { $0.hasPrefix("n/") ? String($0.dropFirst()) : nil }
     }
 
     /// Re-read usage limits at most every 15 s (a few file tails, off the main thread).
@@ -262,7 +317,8 @@ final class CodexAccounts {
             mem: memHistory,
             projects: projectFolders.map { CodexProjectItem(path: $0.directory.path, name: $0.name) },
             switching: switching,
-            error: errorMessage
+            error: errorMessage,
+            cli: cliSessions
         )
     }
 
