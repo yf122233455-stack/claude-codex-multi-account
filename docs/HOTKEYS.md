@@ -24,7 +24,7 @@ easy option.
 2. List your slugs to pick the slot order:
 
    ```sh
-   "$HOME/Applications/Claude Profiles.app/Contents/Resources/engine.sh" menulist
+   "$HOME/Applications/Claude & Codex Multi-Account.app/Contents/Resources/engine.sh" menulist
    ```
 
    Each line is `slug⇥name⇥running`. The default instance's slug is `default`.
@@ -35,7 +35,7 @@ easy option.
    ```lua
    -- Global ⌘⌥1..9 → focus a Claude Profiles instance
    local engine = os.getenv("HOME") ..
-     "/Applications/Claude Profiles.app/Contents/Resources/engine.sh"
+     "/Applications/Claude & Codex Multi-Account.app/Contents/Resources/engine.sh"
 
    local slots = { "default", "work", "personal" }  -- ⌘⌥1, ⌘⌥2, ⌘⌥3, …
 

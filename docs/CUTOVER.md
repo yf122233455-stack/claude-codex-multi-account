@@ -19,7 +19,7 @@ data/actions backend for both the old and new front ends.
 ## New architecture
 
 ```
-Claude Profiles.app/
+Claude & Codex Multi-Account.app/
   Contents/
     MacOS/Profiles                       # native SwiftUI binary (was: bash `launcher`)
     Resources/
@@ -70,7 +70,7 @@ Build + run:
 ```bash
 bash scripts/build.sh
 SIGN_IDENTITY="Developer ID Application: … (TEAMID)" bash scripts/sign.sh   # no notarization needed to test locally
-open "dist/Claude Profiles.app"
+open "dist/Claude & Codex Multi-Account.app"
 ```
 
 - [ ] **Launch + render** — the dashboard window opens and shows a card per profile
@@ -96,7 +96,7 @@ open "dist/Claude Profiles.app"
 - [ ] **Default-instance guardrails hold** — the default card offers Show Window /
       Quit / Force / Remote only; **no Clean, no drill-down/Details, no data-dir
       reads** (the non-negotiable).
-- [ ] **Signing** — `codesign --verify --strict "dist/Claude Profiles.app"` passes
+- [ ] **Signing** — `codesign --verify --strict "dist/Claude & Codex Multi-Account.app"` passes
       with hardened runtime; the app still spawns `engine.sh` while hardened.
 - [ ] **Layer-3 e2e** — `bash scripts/e2e.sh` passes (see `docs/E2E.md`; needs the
       one-time Accessibility grant).

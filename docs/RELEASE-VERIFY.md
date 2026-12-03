@@ -8,7 +8,7 @@ fresh first:
 ```
 bash scripts/build.sh
 rm -rf ~/.claude-instances/.runtime
-open "dist/Claude Profiles.app"
+open "dist/Claude & Codex Multi-Account.app"
 ```
 
 (The `rm -rf …/.runtime` forces a clean applet recompile — do it whenever you

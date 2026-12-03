@@ -82,11 +82,11 @@ Claude Desktop and the Codex app each sign in **one account at a time**. With a 
 
 ### Download (recommended)
 
-**[⬇ Download the latest DMG](https://github.com/yf122233455-stack/claude-codex-multi-account/releases/latest)**, open it and drag **Claude Profiles.app** to Applications. It's a universal build for Apple silicon and Intel Macs.
+**[⬇ Download the latest DMG](https://github.com/yf122233455-stack/claude-codex-multi-account/releases/latest)**, open it and drag **Claude & Codex Multi-Account.app** to Applications. It's a universal build for Apple silicon and Intel Macs.
 
 > On first launch macOS says it can't verify the developer, because the app isn't notarized by Apple. To allow it, open System Settings → Privacy & Security and click "Open Anyway", or run this in Terminal:
 > ```bash
-> xattr -dr com.apple.quarantine "/Applications/Claude Profiles.app"
+> xattr -dr com.apple.quarantine "/Applications/Claude & Codex Multi-Account.app"
 > ```
 > See [docs/INSTALL.md](docs/INSTALL.md) for details.
 
@@ -98,8 +98,8 @@ Build with the free Xcode Command Line Tools (no full Xcode needed):
 git clone https://github.com/yf122233455-stack/claude-codex-multi-account.git
 cd claude-codex-multi-account
 bash scripts/build.sh
-cp -R "dist/Claude Profiles.app" ~/Applications/
-open ~/Applications/"Claude Profiles.app"
+ditto "dist/Claude & Codex Multi-Account.app" "/Applications/Claude & Codex Multi-Account.app"
+open "/Applications/Claude & Codex Multi-Account.app"
 ```
 
 ## Development

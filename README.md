@@ -82,11 +82,11 @@ Claude 桌面端和 Codex 应用**一次都只能登录一个账号**。手里�
 
 ### 下载安装包（推荐）
 
-**[⬇ 下载最新版 DMG](https://github.com/yf122233455-stack/claude-codex-multi-account/releases/latest)**，打开后把 **Claude Profiles.app** 拖进「应用程序」。支持 Apple 芯片和 Intel Mac。
+**[⬇ 下载最新版 DMG](https://github.com/yf122233455-stack/claude-codex-multi-account/releases/latest)**，打开后把 **Claude & Codex Multi-Account.app** 拖进「应用程序」。支持 Apple 芯片和 Intel Mac。
 
 > 第一次打开时 macOS 会提示「无法验证开发者」，因为应用没有经过 Apple 公证。放行方法：打开「系统设置 → 隐私与安全性」，点「仍要打开」。或者在终端运行：
 > ```bash
-> xattr -dr com.apple.quarantine "/Applications/Claude Profiles.app"
+> xattr -dr com.apple.quarantine "/Applications/Claude & Codex Multi-Account.app"
 > ```
 > 详见 [安装说明](docs/INSTALL.md)。
 
@@ -98,8 +98,8 @@ Claude 桌面端和 Codex 应用**一次都只能登录一个账号**。手里�
 git clone https://github.com/yf122233455-stack/claude-codex-multi-account.git
 cd claude-codex-multi-account
 bash scripts/build.sh
-cp -R "dist/Claude Profiles.app" ~/Applications/
-open ~/Applications/"Claude Profiles.app"
+ditto "dist/Claude & Codex Multi-Account.app" "/Applications/Claude & Codex Multi-Account.app"
+open "/Applications/Claude & Codex Multi-Account.app"
 ```
 
 ## 开发

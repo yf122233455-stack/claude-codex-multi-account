@@ -24,8 +24,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-APP="dist/Claude Profiles.app"
-DMG="dist/Claude-Profiles.dmg"
+APP="dist/Claude & Codex Multi-Account.app"
+DMG="dist/Claude-Codex-Multi-Account.dmg"
 
 : "${SIGN_IDENTITY:?set SIGN_IDENTITY to your Developer ID Application identity (see header)}"
 [ -d "$APP" ] || { echo "missing $APP — run scripts/build.sh first" >&2; exit 1; }
@@ -35,10 +35,10 @@ codesign --deep --force --options runtime --timestamp --entitlements packaging/e
 codesign --verify --strict --verbose=2 "$APP"
 
 echo "==> Repacking the signed app into the zip + dmg"
-( cd dist && rm -f Claude-Profiles.zip && zip -ryq Claude-Profiles.zip "Claude Profiles.app" )
-rm -f "$DMG" Claude-Profiles.dmg
+( cd dist && rm -f Claude-Codex-Multi-Account.zip && zip -ryq Claude-Codex-Multi-Account.zip "Claude & Codex Multi-Account.app" )
+rm -f "$DMG" Claude-Codex-Multi-Account.dmg
 bash scripts/make-dmg.sh "$APP"
-mv Claude-Profiles.dmg "$DMG"
+mv Claude-Codex-Multi-Account.dmg "$DMG"
 codesign --force --timestamp --sign "$SIGN_IDENTITY" "$DMG"
 
 if [ -n "${NOTARY_PROFILE:-}" ]; then
@@ -47,7 +47,7 @@ if [ -n "${NOTARY_PROFILE:-}" ]; then
     echo "==> Stapling the ticket onto the app and dmg"
     xcrun stapler staple "$APP"
     xcrun stapler staple "$DMG"
-    ( cd dist && rm -f Claude-Profiles.zip && zip -ryq Claude-Profiles.zip "Claude Profiles.app" )
+    ( cd dist && rm -f Claude-Codex-Multi-Account.zip && zip -ryq Claude-Codex-Multi-Account.zip "Claude & Codex Multi-Account.app" )
     echo "✓ signed + notarized + stapled -> $DMG"
     spctl -a -vvv -t install "$DMG" || true
 else

@@ -61,7 +61,7 @@ is skipped automatically if `SIGN_IDENTITY` isn't set, so unsigned releases stil
 ## Manual / local signing (alternative)
 
 ```sh
-bash scripts/build.sh                       # assemble dist/Claude Profiles.app (+ DMG)
+bash scripts/build.sh                       # assemble dist/Claude & Codex Multi-Account.app (+ DMG)
 SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" \
   NOTARY_PROFILE=notary \
   bash scripts/sign.sh                       # sign → notarize → staple app + DMG + zip
@@ -75,11 +75,11 @@ releases).
 
 Verify the result opens clean:
 ```sh
-spctl -a -vvv -t install "dist/Claude-Profiles.dmg"   # → accepted, source=Notarized Developer ID
-xcrun stapler validate "dist/Claude Profiles.app"
+spctl -a -vvv -t install "dist/Claude-Codex-Multi-Account.dmg"   # → accepted, source=Notarized Developer ID
+xcrun stapler validate "dist/Claude & Codex Multi-Account.app"
 ```
 
-Then attach the signed `Claude-Profiles.dmg` / `.zip` to the GitHub release as
+Then attach the signed `Claude-Codex-Multi-Account.dmg` / `.zip` to the GitHub release as
 usual; the existing release workflow publishes `SHA256SUMS.txt` alongside them.
 
 ## Homebrew cask
@@ -93,7 +93,7 @@ When signing is in place, per release:
 
 1. Compute the DMG hash and drop it into the cask's `sha256`:
    ```sh
-   shasum -a 256 "dist/Claude-Profiles.dmg"
+   shasum -a 256 "dist/Claude-Codex-Multi-Account.dmg"
    ```
 2. Bump `version` to match the release tag.
 3. Publish via a tap repo (the homebrew-core cask process is stricter; a personal

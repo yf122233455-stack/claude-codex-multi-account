@@ -1,7 +1,7 @@
 #!/bin/bash
 # Copyright 2026 jyito — Licensed under the Apache License, Version 2.0.
 # See LICENSE and NOTICE in the repository root.
-# build.sh — assemble "Claude Profiles.app" from app/ + src/ into dist/.
+# build.sh — assemble "Claude & Codex Multi-Account.app" from app/ + src/ into dist/.
 # The executable is the native SwiftUI `Profiles` binary (built from app/ with the
 # Command Line Tools — no Xcode); engine.sh + badge-icon.applescript ship in
 # Resources so the bundle is self-contained (the app's resolveEnginePath() falls
@@ -17,7 +17,7 @@ command -v swift >/dev/null 2>&1 || {
   exit 1
 }
 
-APP="dist/Claude Profiles.app"
+APP="dist/Claude & Codex Multi-Account.app"
 
 echo "==> Building the native SwiftUI app (Profiles binary, release)"
 ( cd app && swift build -c release "$@" )
@@ -67,12 +67,12 @@ if [ "$(uname)" = "Darwin" ] && command -v codesign >/dev/null 2>&1; then
     codesign --force --deep --sign - "$APP" >/dev/null 2>&1 || true
 fi
 
-( cd dist && zip -ryq Claude-Profiles.zip "Claude Profiles.app" )
+( cd dist && zip -ryq Claude-Codex-Multi-Account.zip "Claude & Codex Multi-Account.app" )
 cp docs/INSTALL.md dist/
 
 if [ "$(uname)" = "Darwin" ]; then
     bash scripts/make-dmg.sh "$APP"
-    mv Claude-Profiles.dmg dist/ 2>/dev/null || true
+    mv Claude-Codex-Multi-Account.dmg dist/ 2>/dev/null || true
 fi
 
 echo "Built: $(ls dist)"

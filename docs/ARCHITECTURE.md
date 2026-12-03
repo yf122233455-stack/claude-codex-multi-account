@@ -56,7 +56,7 @@ writes, or proxies a token, and never scripts the login UI.
 The user-facing manager is a native SwiftUI app, built from the SwiftPM package
 in `app/` with the Command Line Tools (no Xcode). The compiled `Profiles`
 binary plus `engine.sh` + `badge-icon.applescript` are assembled into
-`Claude Profiles.app` by `scripts/build.sh`. The package is three layers:
+`Claude & Codex Multi-Account.app` by `scripts/build.sh`. The package is three layers:
 
 - **`ProfilesCore`** — pure logic, no SwiftUI. The engine seam lives here:
   `EngineRunning` (a protocol abstracting "run the bash engine") and `PollClock`

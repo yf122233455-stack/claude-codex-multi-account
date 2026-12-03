@@ -1,1 +1,3 @@
 "NSAppleEventsUsageDescription" = "Claude & Codex 多账号管理会把登录链接发送到你选择的 Claude 账号，并将对应窗口切到前台。";
+"CFBundleDisplayName" = "Claude & Codex 多账号管理";
+"CFBundleName" = "多账号管理";

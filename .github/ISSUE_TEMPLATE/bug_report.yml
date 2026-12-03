@@ -47,7 +47,7 @@ body:
     attributes:
       label: Install location
       description: A blank/white dashboard is often a stale runtime applet after moving the app.
-      placeholder: e.g. ~/Applications/Claude Profiles.app
+      placeholder: e.g. ~/Applications/Claude & Codex Multi-Account.app
     validations:
       required: false
   - type: textarea

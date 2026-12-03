@@ -259,7 +259,7 @@ cd app && swift run ProfilesCoreTests  # Layer-1 logic tests (executable runner;
 cd app && swift run ProfilesSnapshotTests  # Layer-2 ImageRenderer render proof
 shellcheck -S error src/engine.sh cli/claude-profiles.sh scripts/*.sh
 bash scripts/make-icon.sh  # (macOS) regenerate assets/icon.iconset from app-icon.svg via sips
-bash scripts/build.sh      # assembles dist/Claude Profiles.app (+ DMG on macOS)
+bash scripts/build.sh      # assembles dist/Claude & Codex Multi-Account.app (+ DMG on macOS)
 SIGN_IDENTITY="Developer ID Application: …" NOTARY_PROFILE=notary \
   bash scripts/sign.sh     # (release-only) sign + notarize + staple the app + DMG
 ```
@@ -276,8 +276,8 @@ on real macOS in `ci-macos.yml` and the rendered PNG verified by hand.
 
 Local install loop during development:
 ```bash
-bash scripts/build.sh && rm -rf ~/Applications/"Claude Profiles.app" \
-  && cp -R "dist/Claude Profiles.app" ~/Applications/ && open ~/Applications/"Claude Profiles.app"
+bash scripts/build.sh && rm -rf ~/Applications/"Claude & Codex Multi-Account.app" \
+  && cp -R "dist/Claude & Codex Multi-Account.app" ~/Applications/ && open ~/Applications/"Claude & Codex Multi-Account.app"
 ```
 
 ## Licensing / naming / attribution (decided, don't churn)
