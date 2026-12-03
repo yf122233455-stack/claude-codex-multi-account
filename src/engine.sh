@@ -483,6 +483,28 @@ cmd_setbadge() {  # setbadge <slug> <index 0-5>: persist the colour choice, then
     cmd_rebadge "$slug"
 }
 
+cmd_rename() {  # rename <slug> <new name>: new display name + wrapper file name.
+                # The slug, bundle id, data dir and saved login are unchanged.
+    local slug="${1:?}" name app_name w new plist
+    # Same sanitising as create (quotes/braces/colon + XML chars), plus "|" (the
+    # sed delimiter below), so the name can't corrupt the Info.plist.
+    name=$(printf '%s' "${2:?}" | tr -d '"\\{}:<>&|' | sed 's/^ *//;s/ *$//')
+    [ -n "$name" ] || { printf 'err name is empty'; return 0; }
+    w=$(wrapper_for_slug "$slug") || { printf 'err not found'; return 0; }
+    case "$name" in Claude\ *|claude\ *|Claude|claude) app_name="$name" ;; *) app_name="Claude $name" ;; esac
+    new="$APPS_DIR/$app_name.app"
+    if [ "$new" != "$w" ] && [ -e "$new" ]; then printf 'err a profile with that name already exists'; return 0; fi
+    plist="$w/Contents/Info.plist"
+    sed -i.bak \
+        -e "s|<key>CFBundleName</key><string>[^<]*</string>|<key>CFBundleName</key><string>$app_name</string>|" \
+        -e "s|<key>CFBundleDisplayName</key><string>[^<]*</string>|<key>CFBundleDisplayName</key><string>$app_name</string>|" \
+        "$plist" && rm -f "$plist.bak"
+    [ "$new" = "$w" ] || mv "$w" "$new"
+    cmd_rebadge "$slug" >/dev/null   # the badge shows the new initial
+    touch "$new"
+    printf 'ok'
+}
+
 cmd_remove() {  # delete the wrapper app only; the data dir (saved login) is untouched
     local w; w=$(wrapper_for_slug "${1:?}") || { printf 'err not found'; return 0; }
     rm -rf "$w"
@@ -884,6 +906,7 @@ case "${1:-stats}" in
     cleanall) cmd_cleanall ;;
     killswitch) cmd_killswitch ;;
     remove) cmd_remove "${2:?}" ;;
+    rename) cmd_rename "${2:?}" "${3:?}" ;;
     rebadge) cmd_rebadge "${2:?}" ;;
     setbadge) cmd_setbadge "${2:?}" "${3:?}" ;;
     purge) cmd_purge "${2:?}" ;;

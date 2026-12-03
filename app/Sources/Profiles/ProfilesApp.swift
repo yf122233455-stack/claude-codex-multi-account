@@ -1,4 +1,5 @@
 import SwiftUI
+import os
 import ProfilesCore
 import ProfilesUI
 
@@ -103,6 +104,7 @@ struct ProfilesApp: App {
             .background(Theme.canvas)
             .preferredColorScheme(appearance.colorScheme)
             .environment(\.claudeCode, claudeCodeActions)
+            .environment(\.renameAccount, { target in renameAccount(target) })
             .environment(\.claudeUsage, claudeCode.usage)
             .environment(\.claudeCLI, claudeCode.cliSessions)
             // Each stats tick: pick up limits the profiles' status lines saved.
@@ -363,7 +365,12 @@ struct ProfilesApp: App {
             }
             if mode == .terminals || mode == .both {
                 for stat in live where stat.remote {
-                    targets.append(.terminal(slug: stat.effSlug, tty: await store.remoteTty(stat.effSlug)))
+                    let tty = await store.remoteTty(stat.effSlug)
+                    // "Everything" only arranges terminal windows that are already
+                    // open; opening a new Terminal for a background Remote session
+                    // is left to the explicit "Terminals" choice.
+                    if tty == nil && mode == .both { continue }
+                    targets.append(.terminal(slug: stat.effSlug, tty: tty))
                 }
             }
             guard !targets.isEmpty else {
@@ -371,18 +378,78 @@ struct ProfilesApp: App {
                 return
             }
             let needsAX = targets.contains { if case .desktop = $0 { return true } else { return false } }
+            stackLog.notice("stack: mode=\(String(describing: mode), privacy: .public) targets=\(targets.count) needsAX=\(needsAX) trusted=\(Arrange.isTrusted)")
             if needsAX && !Arrange.isTrusted {
-                Arrange.requestTrust()
-                notice(L10n.text("Allow Accessibility to stack windows"),
-                       L10n.text("Claude & Codex Multi-Account needs Accessibility access to move Claude's windows. Turn it on in System Settings, Privacy & Security, Accessibility, then choose Stack again."))
+                // First time: only macOS's own prompt (it also adds the app to the
+                // Accessibility list). Later attempts: our note, with a button that
+                // opens that settings page — never both dialogs on top of each other.
+                if !askedForAccessibility {
+                    askedForAccessibility = true
+                    Arrange.requestTrust()
+                } else {
+                    accessibilityNotice()
+                }
                 return
             }
             let screen = NSApp.keyWindow?.screen ?? NSScreen.main
             guard let bounds = screen?.visibleFrame else { return }
             let result = Arrange.stack(targets, in: bounds)
+            stackLog.notice("stack: placed=\(result.placed) skipped=\(result.skipped.joined(separator: " | "), privacy: .public)")
             if !result.skipped.isEmpty {
                 notice(L10n.text("Some windows weren't moved"), result.skipped.joined(separator: "\n"))
             }
+        }
+    }
+
+    // MARK: Rename
+
+    /// Ask for a new name (native dialog, current name prefilled) and apply it.
+    @MainActor private func renameAccount(_ t: RenameTarget) {
+        let a = NSAlert()
+        a.messageText = L10n.text("Rename account")
+        a.informativeText = L10n.format("New name for “%@”:", t.name)
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 280, height: 24))
+        field.stringValue = t.name
+        a.accessoryView = field
+        a.addButton(withTitle: L10n.text("Rename"))
+        a.addButton(withTitle: L10n.text("Cancel"))
+        a.window.initialFirstResponder = field
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        let name = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, name != t.name else { return }
+        switch t.product {
+        case .codex:
+            if let error = codexAccounts.rename(tileID: t.id, to: name) {
+                notice(L10n.text("Couldn't rename the account"), error)
+            }
+        case .claude:
+            // Engine: new display name + wrapper file name; slug, data and login unchanged.
+            Task {
+                if !(await store.perform(["rename", t.id, name])) {
+                    let taken = (store.lastError ?? "").contains("already exists")
+                    notice(L10n.text("Couldn't rename the account"),
+                           taken ? L10n.text("Another profile already uses that name.") : (store.lastError ?? ""))
+                }
+            }
+        }
+    }
+
+    /// Diagnostics for Stack (Console: subsystem local.claude-profiles.manager).
+    private var stackLog: Logger { Logger(subsystem: "local.claude-profiles.manager", category: "stack") }
+
+    /// Whether macOS's Accessibility prompt was already shown this launch.
+    @State private var askedForAccessibility = false
+
+    /// "Allow Accessibility" note with a button straight to the settings page.
+    @MainActor private func accessibilityNotice() {
+        let a = NSAlert()
+        a.messageText = L10n.text("Allow Accessibility to stack windows")
+        a.informativeText = L10n.text("Claude & Codex Multi-Account needs Accessibility access to move windows. Turn it on in System Settings, Privacy & Security, Accessibility, then choose Stack again.")
+        a.addButton(withTitle: L10n.text("Open System Settings"))
+        a.addButton(withTitle: L10n.text("Cancel"))
+        if a.runModal() == .alertFirstButtonReturn,
+           let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+            NSWorkspace.shared.open(url)
         }
     }
 

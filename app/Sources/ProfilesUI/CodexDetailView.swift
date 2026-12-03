@@ -77,6 +77,8 @@ public struct CodexDetailView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(AmbientBackground())
+        // Push/pop fade the page as one layer, so cards never turn see-through.
+        .compositingGroup()
         .navigationTitle(stat.name)
         .accessibilityIdentifier("codex-detail-\(stat.id)")
     }
@@ -125,6 +127,9 @@ public struct CodexDetailView: View {
                         .font(.system(size: 26, weight: .light))
                         .foregroundStyle(Theme.text)
                         .lineLimit(1)
+                    if !stat.isStock {
+                        RenameButton(RenameTarget(product: .codex, id: stat.id, name: stat.name))
+                    }
                     HStack(spacing: 4) {
                         ProductIcon(.codex, size: 14)
                         Text("Codex")

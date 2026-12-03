@@ -201,6 +201,8 @@ public struct ProfileDetailView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(AmbientBackground())
+        // Push/pop fade the page as one layer, so cards never turn see-through.
+        .compositingGroup()
         .navigationTitle(stat.displayName)
         .accessibilityIdentifier("profile-detail-\(stat.effSlug)")
     }
@@ -210,10 +212,16 @@ public struct ProfileDetailView: View {
     private var header: some View {
         HStack(alignment: .center, spacing: Theme.Space.lg) {
             VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                Text(stat.displayName)
-                    .font(.system(size: 26, weight: .light))
-                    .foregroundStyle(Theme.text)
-                    .lineLimit(1)
+                HStack(alignment: .firstTextBaseline, spacing: Theme.Space.sm) {
+                    Text(stat.displayName)
+                        .font(.system(size: 26, weight: .light))
+                        .foregroundStyle(Theme.text)
+                        .lineLimit(1)
+                    // The default Claude has no wrapper to rename (CLAUDE.md #5).
+                    if !stat.isDefault {
+                        RenameButton(RenameTarget(product: .claude, id: stat.effSlug, name: stat.displayName))
+                    }
+                }
                 statusLine
             }
             Spacer(minLength: Theme.Space.lg)

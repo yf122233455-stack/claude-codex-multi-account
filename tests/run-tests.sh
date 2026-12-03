@@ -118,6 +118,10 @@ check "engine create"          "[ \"\$('$ENGINE' create 'Head Less')\" = 'ok hea
 check "engine create sanitizes" "[ \"\$('$ENGINE' create 'Bad\":{Name}')\" = 'ok badname' ]"
 check "engine create reserves default" "printf '%s' \"\$('$ENGINE' create Default)\" | grep -qi reserved && [ ! -d '$WORK/instances/default' ]"
 check "engine create strips XML chars (valid plist)" "[ \"\$('$ENGINE' create 'Q&A')\" = 'ok qa' ] && python3 -c \"import plistlib; plistlib.load(open('$WORK/apps/Claude QA.app/Contents/Info.plist','rb'))\""
+check "engine rename keeps slug and data" "touch '$WORK/instances/headless/keep'; [ \"\$('$ENGINE' rename headless 'Side Gig')\" = ok ] && [ -d '$WORK/apps/Claude Side Gig.app' ] && [ ! -d '$WORK/apps/Claude Head Less.app' ] && [ -f '$WORK/instances/headless/keep' ] && grep -q 'Claude Side Gig' '$WORK/apps/Claude Side Gig.app/Contents/Info.plist' && grep -q 'claude-profiles.*headless\\|headless' '$WORK/apps/Claude Side Gig.app/Contents/Info.plist'"
+check "engine rename refuses a taken name" "printf '%s' \"\$('$ENGINE' rename headless Business)\" | grep -q 'already exists' && [ -d '$WORK/apps/Claude Side Gig.app' ]"
+check "engine rename strips XML chars (valid plist)" "[ \"\$('$ENGINE' rename headless 'R&D <x>')\" = ok ] && python3 -c \"import plistlib; plistlib.load(open('$WORK/apps/Claude RD x.app/Contents/Info.plist','rb'))\""
+check "engine rename back" "[ \"\$('$ENGINE' rename headless 'Head Less')\" = ok ] && [ -d '$WORK/apps/Claude Head Less.app' ]"
 check "engine remove keeps data" "mkdir -p '$WORK/instances/headless'; touch '$WORK/instances/headless/m'; [ \"\$('$ENGINE' remove headless)\" = ok ] && [ ! -d '$WORK/apps/Claude Head Less.app' ] && [ -f '$WORK/instances/headless/m' ]"
 check "engine purge erases data" "[ \"\$('$ENGINE' purge headless)\" = ok ] && [ ! -d '$WORK/instances/headless' ]"
 

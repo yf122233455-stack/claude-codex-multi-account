@@ -274,7 +274,14 @@ exercise). The only AppleScript left is `badge-icon.applescript` (the icon
 compositor `engine.sh` shells out to); its changes are osacompile parse-checked
 on real macOS in `ci-macos.yml` and the rendered PNG verified by hand.
 
-Local install loop during development:
+Local install for your own Mac (signs with your Apple Development certificate so
+Accessibility / Automation grants survive rebuilds — an ad-hoc signature is keyed to
+the code hash, so macOS forgets them after every build):
+```bash
+bash scripts/install-local.sh   # build universal → sign → install to /Applications → open
+```
+
+Older unsigned install loop (permissions must be re-granted after each build):
 ```bash
 bash scripts/build.sh && rm -rf ~/Applications/"Claude & Codex Multi-Account.app" \
   && cp -R "dist/Claude & Codex Multi-Account.app" ~/Applications/ && open ~/Applications/"Claude & Codex Multi-Account.app"

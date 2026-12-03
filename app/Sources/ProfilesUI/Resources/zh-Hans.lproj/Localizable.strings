@@ -380,3 +380,10 @@
 "No usage data yet: %@" = "暂无额度数据：%@";
 "5h" = "5 小时";
 "%lld sessions" = "%lld 个会话";
+"Claude & Codex Multi-Account needs Accessibility access to move windows. Turn it on in System Settings, Privacy & Security, Accessibility, then choose Stack again." = "Claude & Codex 多账号管理需要辅助功能权限才能移动窗口。请在「系统设置 → 隐私与安全性 → 辅助功能」里打开它，再选择「排列窗口」。";
+"Open System Settings" = "打开系统设置";
+"Rename" = "重命名";
+"Rename account" = "重命名账号";
+"New name for “%@”:" = "给「%@」起个新名字：";
+"Couldn't rename the account" = "无法重命名账号";
+"Another profile already uses that name." = "已经有账号在用这个名字了。";

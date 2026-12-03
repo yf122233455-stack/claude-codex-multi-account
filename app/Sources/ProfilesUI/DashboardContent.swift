@@ -188,12 +188,15 @@ public struct DashboardContent: View {
 
     private var pageView: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // Page switch: the new page fades + rises in (GSAP crossfade), and its
-            // children replay their staggered entrances.
-            pageBody
-                .id(page)
-                .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 10)),
-                                        removal: .opacity))
+            // Page switch: the new page fades + rises in while the old one fades out
+            // in the SAME place (a ZStack — in a VStack the incoming page would sit
+            // below the outgoing one and then jump up when it's removed).
+            ZStack(alignment: .topLeading) {
+                pageBody
+                    .id(page)
+                    .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 8)),
+                                            removal: .opacity))
+            }
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 32)

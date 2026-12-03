@@ -496,6 +496,25 @@ final class CodexAccounts {
         return errorMessage == nil
     }
 
+    /// Rename an added account. Returns an error message, or nil on success.
+    /// Near-duplicate names (case, spaces, -, _) are refused like on add.
+    func rename(tileID: String, to proposedName: String) -> String? {
+        let name = proposedName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return L10n.text("Enter a unique account name.") }
+        guard let i = accounts.firstIndex(where: { $0.id.uuidString == tileID }) else { return nil }
+        let key = CodexProfileStorage.nameKey(name)
+        if let clash = accounts.first(where: { $0.id.uuidString != tileID && CodexProfileStorage.nameKey($0.name) == key }) {
+            return L10n.format("An account with a similar name already exists: %@", clash.name)
+        }
+        if CodexProfileStorage.nameKey(existingAccountTitle) == key {
+            return L10n.format("An account with a similar name already exists: %@", existingAccountTitle)
+        }
+        var next = accounts
+        next[i] = CodexAccount(id: accounts[i].id, name: name, shared: accounts[i].shared)
+        save(next)
+        return nil
+    }
+
     /// Remove an account: its own folder (login, desktop state, and a separate
     /// account's own chats) is deleted; shared chats are never touched.
     /// Refused while that account's Codex is running.

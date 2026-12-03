@@ -35,19 +35,22 @@ public struct SidebarView: View {
     let claudeAlert: Bool
     let onCleanup: () -> Void
     let onSettings: () -> Void
+    /// The already-selected item was clicked again (e.g. to leave a detail page).
+    let onReselect: () -> Void
 
     /// The active-item highlight is one shared shape that slides between items.
     @Namespace private var highlight
 
     public init(page: Binding<DashboardPage>, claudeRunning: Int, codexRunning: Int,
                 claudeAlert: Bool = false, onCleanup: @escaping () -> Void = {},
-                onSettings: @escaping () -> Void = {}) {
+                onSettings: @escaping () -> Void = {}, onReselect: @escaping () -> Void = {}) {
         self._page = page
         self.claudeRunning = claudeRunning
         self.codexRunning = codexRunning
         self.claudeAlert = claudeAlert
         self.onCleanup = onCleanup
         self.onSettings = onSettings
+        self.onReselect = onReselect
     }
 
     public var body: some View {
@@ -98,7 +101,9 @@ public struct SidebarView: View {
     private func item(_ p: DashboardPage, trailing: Int?, alert: Bool) -> some View {
         let selected = page == p
         return Button {
-            withAnimation(Motion.expoOut(0.55)) { page = p }
+            if selected { onReselect() } else {
+                withAnimation(Motion.expoOut(0.55)) { page = p }
+            }
         } label: {
             HStack(spacing: 10) {
                 Icon(p.icon, size: 16, style: .outline)

@@ -89,21 +89,12 @@ public struct OverviewPage: View {
 
     // MARK: Stat tiles
 
-    /// Four tiles that always fill the row (two per row when the window is narrow).
+    /// Four tiles that always fill the row (2×2 when the window is narrow).
     private var statTiles: some View {
         let healthy = leaking.isEmpty
         let tight = QuotaRanking.tightest(quotaAccounts, now: now)
         let tightLeft = tight?.usage?.headroom(at: now)
-        return ViewThatFits(in: .horizontal) {
-            tileGrid(columns: 4, healthy: healthy, tight: tight, tightLeft: tightLeft)
-                .frame(minWidth: 600)
-            tileGrid(columns: 2, healthy: healthy, tight: tight, tightLeft: tightLeft)
-        }
-    }
-
-    private func tileGrid(columns: Int, healthy: Bool, tight: QuotaAccount?, tightLeft: Double?) -> some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Theme.Space.md), count: columns),
-                  alignment: .leading, spacing: Theme.Space.md) {
+        return TileGrid(minTileWidth: 150, spacing: Theme.Space.md) {
             stat(.activity, Theme.mint, L10n.text("Running"), "\(desktopRunning + cliSessions)",
                  sub: L10n.format("Desktop %lld · Command line %lld", desktopRunning, cliSessions))
                 .entrance(2)
@@ -445,5 +436,50 @@ public extension View {
     func quietCard(radius: CGFloat = 14) -> some View {
         self
             .background(GlassPanel(radius: radius))
+    }
+}
+
+/// Equal-width tiles in one row when they fit at `minTileWidth`, otherwise two
+/// per row. Each row takes its tallest tile's height. One measuring pass (unlike
+/// `ViewThatFits`, which lays the content out once per candidate).
+struct TileGrid: Layout {
+    let minTileWidth: CGFloat
+    let spacing: CGFloat
+
+    private func columns(_ width: CGFloat, _ n: Int) -> Int {
+        guard n > 0 else { return 1 }
+        let all = minTileWidth * CGFloat(n) + spacing * CGFloat(n - 1)
+        return width >= all ? n : min(2, n)
+    }
+
+    private func rows(_ width: CGFloat, _ subviews: Subviews) -> (cols: Int, tileW: CGFloat, heights: [CGFloat]) {
+        let cols = columns(width, subviews.count)
+        let tileW = (width - spacing * CGFloat(cols - 1)) / CGFloat(cols)
+        var heights: [CGFloat] = []
+        for start in stride(from: 0, to: subviews.count, by: cols) {
+            let row = subviews[start..<min(start + cols, subviews.count)]
+            heights.append(row.map { $0.sizeThatFits(ProposedViewSize(width: tileW, height: nil)).height }.max() ?? 0)
+        }
+        return (cols, tileW, heights)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? (minTileWidth * CGFloat(subviews.count))
+        let r = rows(width, subviews)
+        return CGSize(width: width, height: r.heights.reduce(0, +) + spacing * CGFloat(max(r.heights.count - 1, 0)))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let r = rows(bounds.width, subviews)
+        var y = bounds.minY
+        for (rowIndex, h) in r.heights.enumerated() {
+            for c in 0..<r.cols {
+                let i = rowIndex * r.cols + c
+                guard i < subviews.count else { break }
+                subviews[i].place(at: CGPoint(x: bounds.minX + CGFloat(c) * (r.tileW + spacing), y: y),
+                                  proposal: ProposedViewSize(width: r.tileW, height: h))
+            }
+            y += h + spacing
+        }
     }
 }

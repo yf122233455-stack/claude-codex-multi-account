@@ -63,7 +63,8 @@ struct DashboardView: View {
                         claudeRunning: store.profiles.filter(\.running).count,
                         codexRunning: codexAccounts.stats.filter(\.running).count,
                         claudeAlert: claudeAlert,
-                        onCleanup: onCleanup, onSettings: onSettings)
+                        onCleanup: onCleanup, onSettings: onSettings,
+                        onReselect: { popToRoot() })
                 .frame(minWidth: 200)
                 .navigationSplitViewColumnWidth(min: 200, ideal: 216, max: 260)
                 .toolbar(removing: .sidebarToggle)
@@ -74,6 +75,8 @@ struct DashboardView: View {
                     detailContent
                 }
                 .background(AmbientBackground())
+                // Push/pop fade the page as ONE layer (not card by card).
+                .compositingGroup()
                 .navigationDestination(for: String.self) { slug in
                     if slug.hasPrefix(Self.codexPrefix) {
                         codexDetail(for: String(slug.dropFirst(Self.codexPrefix.count)))
@@ -86,8 +89,10 @@ struct DashboardView: View {
         .navigationSplitViewStyle(.balanced)
         // Switching pages returns to that page's overview (pops any detail).
         .onChange(of: page) { _, _ in
-            if !navPath.isEmpty { navPath = [] }
-            selection = nil
+            // Leave a detail page instantly: the page crossfade does the visual work.
+            // Animating the pop too ran two transitions at once, and the system pop
+            // fades each card separately, so the overview showed through mid-way.
+            popToRoot()
         }
         // (No inactive-window dim: `.opacity` on the stack is applied per layer, so a
         // pushed detail page turned see-through and the overview bled through it.)
@@ -134,6 +139,16 @@ struct DashboardView: View {
             .padding(.horizontal, Theme.Space.xl)
             .padding(.top, Theme.Space.lg)
         }
+    }
+
+    /// Back to the current page's root, without the system pop animation.
+    private func popToRoot() {
+        if !navPath.isEmpty {
+            var t = Transaction()
+            t.disablesAnimations = true
+            withTransaction(t) { navPath = [] }
+        }
+        selection = nil
     }
 
     /// Open a profile's maximized detail page (card "Details ›" or a list row tap).

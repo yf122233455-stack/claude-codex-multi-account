@@ -21,7 +21,7 @@ public enum Motion {
     public static func backOut(_ d: Double = 0.45) -> Animation { .timingCurve(0.34, 1.56, 0.64, 1, duration: d) }
 
     /// The default stagger between siblings (GSAP `stagger: 0.06`).
-    public static let stagger: Double = 0.06
+    public static let stagger: Double = 0.035
 }
 
 // MARK: - from() entrance with stagger
@@ -46,8 +46,10 @@ struct EntranceModifier: ViewModifier {
             .scaleEffect(visible || reduceMotion ? 1 : 0.985, anchor: .top)
             .onAppear {
                 guard !snapshotMode, !shown else { return }
-                let delay = baseDelay + Double(min(index, 12)) * Motion.stagger
-                withAnimation(Motion.expoOut(0.8).delay(delay)) { shown = true }
+                // Short cascade: at most ~0.3 s of stagger, 0.5 s per element, so a
+                // page settles quickly even when it has many rows.
+                let delay = baseDelay + Double(min(index, 8)) * Motion.stagger
+                withAnimation(Motion.expoOut(0.5).delay(delay)) { shown = true }
             }
     }
 }
