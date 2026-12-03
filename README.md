@@ -59,6 +59,10 @@ Claude 桌面端和 Codex 应用**一次都只能登录一个账号**。手里�
 |---|---|
 | ![深色模式](docs/screenshots/zh/shell-overview-dark.png) | ![冷色主题](docs/screenshots/zh/shell-overview-cool-dark.png) |
 
+## 切换账号与共享
+
+在 Cursor 等终端里用指定账号运行 Claude Code / Codex CLI（复制终端命令、设别名一键切换、额度用完怎么换），以及桌面端、命令行和不同账号之间哪些内容共享：见 **[切换账号与共享说明](docs/SWITCHING.md)**。
+
 ## 原理
 
 - **Claude**：Claude 桌面端是 Electron 应用。用 `--user-data-dir=<文件夹>` 启动时，它会把整个登录会话放在那个文件夹里。每个账号在 `~/.claude-instances/` 下有自己的文件夹，再配一个很小的 `.app` 外壳，启动真正的 Claude.app 并指向这个文件夹。

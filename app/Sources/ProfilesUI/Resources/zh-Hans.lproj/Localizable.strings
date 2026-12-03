@@ -387,3 +387,4 @@
 "New name for “%@”:" = "给「%@」起个新名字：";
 "Couldn't rename the account" = "无法重命名账号";
 "Another profile already uses that name." = "已经有账号在用这个名字了。";
+"Copy Terminal Command" = "复制终端命令";

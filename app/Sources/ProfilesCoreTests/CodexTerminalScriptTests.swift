@@ -9,6 +9,7 @@ final class CodexTerminalScriptTests: XCTestCase {
         ("testDropsInvalidVariableNames", testDropsInvalidVariableNames),
         ("testScriptRunsInZsh", testScriptRunsInZsh),
         ("testFileNameIsSafe", testFileNameIsSafe),
+        ("testPasteableCommand", testPasteableCommand),
     ]
 
     func testExportsAccountHomeAndRunsCodex() async throws {
@@ -81,5 +82,16 @@ final class CodexTerminalScriptTests: XCTestCase {
     func testFileNameIsSafe() async throws {
         XCTAssertEqual(CodexTerminalScript.fileName(for: "My Work/acct", token: "abc"), "codex-My-Work-acct-abc.command")
         XCTAssertEqual(CodexTerminalScript.fileName(for: "../", token: "t"), "codex-account-t.command")
+    }
+
+    func testPasteableCommand() async throws {
+        let cmd = CodexTerminalScript.pasteableCommand(
+            environment: [.init("CODEX_HOME", "/Users/me/Library/Application Support/X/codex"),
+                          .init("CODEX_SQLITE_HOME", "/Users/me/.codex"),
+                          .init("bad name", "x")],
+            command: "codex")
+        XCTAssertEqual(cmd, "CODEX_HOME='/Users/me/Library/Application Support/X/codex' CODEX_SQLITE_HOME='/Users/me/.codex' codex")
+        XCTAssertEqual(CodexTerminalScript.pasteableCommand(environment: [.init("A", "it's")], command: "claude"),
+                       "A='it'\\''s' claude")
     }
 }

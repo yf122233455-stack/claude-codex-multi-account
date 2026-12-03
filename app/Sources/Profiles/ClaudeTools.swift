@@ -169,6 +169,16 @@ final class ClaudeCodeLauncher {
         }
     }
 
+    /// Copy a one-line command that runs Claude Code as this profile, for pasting
+    /// into any terminal (Cursor, iTerm, …). Prepares its folder first.
+    func copyCommand(slug: String) {
+        if isShared(slug) { try? storage.prepare(slug) } else { try? storage.prepareIsolated(slug) }
+        let line = CodexTerminalScript.pasteableCommand(
+            environment: [.init("CLAUDE_CONFIG_DIR", storage.profileHome(slug).path)], command: "claude")
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(line, forType: .string)
+    }
+
     func chooseFolder(slug: String, name: String) async {
         let panel = NSOpenPanel()
         panel.canChooseFiles = false

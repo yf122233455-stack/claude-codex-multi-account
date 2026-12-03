@@ -16,23 +16,31 @@ public struct ClaudeCodeActions {
     public var isShared: (String) -> Bool
     /// Switch a profile shared ↔ separate; returns an error message or nil.
     public var setShared: (String, Bool) -> String?
+    /// Copy a pasteable "run claude as this profile" command (nil hides the item).
+    public var copyCommand: ((String) -> Void)?
 
     public init(projects: [CodexProjectItem], open: @escaping (String, String?) -> Void,
                 chooseFolder: @escaping (String) -> Void,
                 projectsFor: ((String) -> [CodexProjectItem])? = nil,
                 isShared: @escaping (String) -> Bool = { _ in true },
-                setShared: @escaping (String, Bool) -> String? = { _, _ in nil }) {
+                setShared: @escaping (String, Bool) -> String? = { _, _ in nil },
+                copyCommand: ((String) -> Void)? = nil) {
         self.projects = projects
         self.open = open
         self.chooseFolder = chooseFolder
         self.projectsFor = projectsFor
         self.isShared = isShared
         self.setShared = setShared
+        self.copyCommand = copyCommand
     }
 
     @MainActor public func showMenu(_ slug: String) {
-        var items: [PopupMenuItem] = [.header(L10n.text("Claude Code in Terminal")),
-                                      .action(L10n.text("Home Folder")) { open(slug, nil) }]
+        var items: [PopupMenuItem] = [.header(L10n.text("Claude Code in Terminal"))]
+        // Near the top, so it's reachable even with a long project list.
+        if let copyCommand {
+            items += [.action(L10n.text("Copy Terminal Command")) { copyCommand(slug) }, .separator]
+        }
+        items.append(.action(L10n.text("Home Folder")) { open(slug, nil) })
         items += (projectsFor?(slug) ?? projects).map { p in .action(p.name) { open(slug, p.id) } }
         items += [.separator, .action(L10n.text("Choose Folder…")) { chooseFolder(slug) }]
         PopupMenu.show(items)

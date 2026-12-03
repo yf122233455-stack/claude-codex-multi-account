@@ -373,27 +373,37 @@ final class CodexAccounts {
     /// nil). It uses the same CODEX_HOME as the account's desktop app — shared
     /// accounts share the stock chats, separate ones use their own. Only paths are
     /// exported; the login itself stays inside that CODEX_HOME.
+    /// The account's display name and the variables that make `codex` run as it
+    /// (preparing its folder first). Nil (with errorMessage set) on failure.
+    private func cliEnvironment(tileID: String) -> (name: String, env: [CodexTerminalScript.Variable])? {
+        if tileID == CodexStat.stockID {
+            return (existingAccountTitle, [.init("CODEX_HOME", storage.sharedHome.path)])
+        }
+        guard let account = accounts.first(where: { $0.id.uuidString == tileID }) else { return nil }
+        do {
+            if account.shared { try storage.prepare(account.id) } else { try storage.prepareIsolated(account.id) }
+        } catch {
+            errorMessage = L10n.text("Could not prepare shared Codex chats. Check the profile folder and try again.")
+            return nil
+        }
+        return (account.name, [.init("CODEX_HOME", storage.profileHome(account.id).path),
+                               .init("CODEX_SQLITE_HOME", account.shared ? storage.sqliteHome.path
+                                                                         : storage.isolatedSqliteHome(account.id).path)])
+    }
+
+    /// Copy a one-line command that runs the Codex CLI as this account, for
+    /// pasting into any terminal (Cursor, iTerm, …).
+    func copyCLICommand(tileID: String) {
+        errorMessage = nil
+        guard let (_, env) = cliEnvironment(tileID: tileID) else { return }
+        let line = CodexTerminalScript.pasteableCommand(environment: env, command: "codex")
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(line, forType: .string)
+    }
+
     func openTerminal(tileID: String, folder: URL?) async {
         errorMessage = nil
-        let name: String
-        var env: [CodexTerminalScript.Variable] = []
-        if tileID == CodexStat.stockID {
-            name = existingAccountTitle
-            env.append(.init("CODEX_HOME", storage.sharedHome.path))
-        } else if let account = accounts.first(where: { $0.id.uuidString == tileID }) {
-            name = account.name
-            do {
-                if account.shared { try storage.prepare(account.id) } else { try storage.prepareIsolated(account.id) }
-            } catch {
-                errorMessage = L10n.text("Could not prepare shared Codex chats. Check the profile folder and try again.")
-                return
-            }
-            env.append(.init("CODEX_HOME", storage.profileHome(account.id).path))
-            env.append(.init("CODEX_SQLITE_HOME", account.shared ? storage.sqliteHome.path
-                                                                 : storage.isolatedSqliteHome(account.id).path))
-        } else {
-            return
-        }
+        guard let (name, env) = cliEnvironment(tileID: tileID) else { return }
         let directory = folder ?? FileManager.default.homeDirectoryForCurrentUser
         let text = CodexTerminalScript.make(
             title: "Codex — \(name)",

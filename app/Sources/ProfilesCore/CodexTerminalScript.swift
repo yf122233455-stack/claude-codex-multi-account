@@ -26,6 +26,19 @@ public enum CodexTerminalScript {
     ///   - environment: exported before codex runs.
     ///   - missingMessage: printed when `codex` isn't on PATH.
     ///   - command: the CLI to run — `codex`, or `claude` for Claude Code profiles.
+    /// One line to paste into any terminal (Cursor's included):
+    /// `NAME='value' … command`, each value single-quoted so spaces and quotes
+    /// in paths are safe. Variables with an unexpected name are left out.
+    public static func pasteableCommand(environment: [Variable], command: String) -> String {
+        let vars = environment.filter { $0.name.range(of: #"^[A-Z_][A-Z0-9_]*$"#, options: .regularExpression) != nil }
+            .map { "\($0.name)=\(singleQuoted($0.value))" }
+        return (vars + [command]).joined(separator: " ")
+    }
+
+    static func singleQuoted(_ s: String) -> String {
+        "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'"
+    }
+
     public static func make(title: String, directory: String, environment: [Variable],
                             missingMessage: String, command: String = "codex") -> String {
         let cmd = command.unicodeScalars.allSatisfy { CharacterSet.alphanumerics.contains($0) || $0 == "-" } ? command : "codex"

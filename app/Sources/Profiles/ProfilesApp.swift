@@ -557,7 +557,8 @@ struct ProfilesApp: App {
             chooseFolder: { slug in Task { await launcher.chooseFolder(slug: slug, name: name(slug)) } },
             projectsFor: { launcher.projects(for: $0) },
             isShared: { launcher.isShared($0) },
-            setShared: { slug, shared in launcher.setShared(shared, slug: slug) })
+            setShared: { slug, shared in launcher.setShared(shared, slug: slug) },
+            copyCommand: { launcher.copyCommand(slug: $0) })
     }
 
     @MainActor private func showCodexAccounts() {

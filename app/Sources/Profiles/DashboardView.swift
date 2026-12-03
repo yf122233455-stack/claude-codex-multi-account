@@ -249,7 +249,8 @@ struct DashboardView: View {
             terminal: { id, path in
                 Task { await accounts.openTerminal(tileID: id, folder: path.map { URL(fileURLWithPath: $0, isDirectory: true) }) }
             },
-            terminalChooseFolder: { id in Task { await accounts.chooseTerminalFolder(tileID: id) } }
+            terminalChooseFolder: { id in Task { await accounts.chooseTerminalFolder(tileID: id) } },
+            copyCommand: { id in accounts.copyCLICommand(tileID: id) }
         )
     }
 

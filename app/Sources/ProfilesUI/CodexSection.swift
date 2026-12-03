@@ -66,6 +66,8 @@ public struct CodexSectionActions {
     public var terminal: (String, String?) -> Void
     /// Codex CLI in Terminal, asking for the folder first.
     public var terminalChooseFolder: (String) -> Void
+    /// Copy a pasteable "run codex as this account" command (nil hides the item).
+    public var copyCommand: ((String) -> Void)?
 
     public init(open: @escaping (String) -> Void = { _ in },
                 details: @escaping (String) -> Void = { _ in },
@@ -79,7 +81,8 @@ public struct CodexSectionActions {
                 remove: @escaping (String) -> Void = { _ in },
                 dismissError: @escaping () -> Void = {},
                 terminal: @escaping (String, String?) -> Void = { _, _ in },
-                terminalChooseFolder: @escaping (String) -> Void = { _ in }) {
+                terminalChooseFolder: @escaping (String) -> Void = { _ in },
+                copyCommand: ((String) -> Void)? = nil) {
         self.open = open
         self.details = details
         self.add = add
@@ -93,12 +96,17 @@ public struct CodexSectionActions {
         self.dismissError = dismissError
         self.terminal = terminal
         self.terminalChooseFolder = terminalChooseFolder
+        self.copyCommand = copyCommand
     }
 
     /// The "Codex CLI" menu for one account (home, remembered projects, choose…).
     @MainActor public func showTerminalMenu(_ id: String, projects: [CodexProjectItem]) {
-        var items: [PopupMenuItem] = [.header(L10n.text("Codex CLI in Terminal")),
-                                      .action(L10n.text("Home Folder")) { terminal(id, nil) }]
+        var items: [PopupMenuItem] = [.header(L10n.text("Codex CLI in Terminal"))]
+        // Near the top, so it's reachable even with a long project list.
+        if let copyCommand {
+            items += [.action(L10n.text("Copy Terminal Command")) { copyCommand(id) }, .separator]
+        }
+        items.append(.action(L10n.text("Home Folder")) { terminal(id, nil) })
         items += projects.map { p in .action(p.name) { terminal(id, p.id) } }
         items += [.separator, .action(L10n.text("Choose Folder…")) { terminalChooseFolder(id) }]
         PopupMenu.show(items)

@@ -59,6 +59,10 @@ Claude Desktop and the Codex app each sign in **one account at a time**. With a 
 |---|---|
 | ![Dark mode](docs/screenshots/en/shell-overview-dark.png) | ![Cool theme](docs/screenshots/en/shell-overview-cool-dark.png) |
 
+## Switching accounts & what's shared
+
+Running Claude Code / Codex CLI as a given account in Cursor or any terminal (Copy Terminal Command, one-word aliases, switching when a quota runs out), and what is shared between the desktop apps, the command line and accounts: see **[docs/SWITCHING.md](docs/SWITCHING.md#english)**.
+
 ## How it works
 
 - **Claude**: Claude Desktop is an Electron app. Started with `--user-data-dir=<folder>`, it keeps its whole session in that folder. Each account gets its own folder under `~/.claude-instances/` and a tiny `.app` wrapper that launches the real Claude.app pointed at it.
