@@ -368,3 +368,15 @@
 "Command line" = "命令行";
 "Running · %lld sessions" = "运行中 · %lld 个会话";
 "Running · 1 session" = "运行中 · 1 个会话";
+"Desktop %lld · Command line %lld" = "桌面 %lld · 命令行 %lld";
+"Health" = "健康";
+"Normal" = "正常";
+"%lld terminals · handles %lld/%lld" = "终端 %lld · 句柄 %lld/%lld";
+"Tightest quota" = "额度最紧";
+"%lld%% left" = "剩 %lld%%";
+"No usage data yet" = "暂无额度数据";
+"Use next: %@" = "建议下一个用：%@";
+"Every account is at its limit" = "所有账号的额度都已用完";
+"No usage data yet: %@" = "暂无额度数据：%@";
+"5h" = "5 小时";
+"%lld sessions" = "%lld 个会话";

@@ -133,3 +133,52 @@ public func codexRecordLaunch(_ mark: CodexLaunchMark, in log: [CodexLaunchMark]
     guard !log.contains(mark) else { return log }
     return Array((log + [mark]).sorted { $0.since < $1.since }.suffix(limit))
 }
+
+// MARK: - Comparing accounts by remaining quota
+
+public extension CodexUsage {
+    /// Percent still available right now: the tighter of the two windows, since
+    /// hitting either one blocks the account. Nil when no window is known.
+    func headroom(at now: Date = Date()) -> Double? {
+        let used = [primary, secondary].compactMap { $0?.used(at: now) }
+        guard let worst = used.max() else { return nil }
+        return max(0, 100 - worst)
+    }
+}
+
+/// One account in the overview's quota list.
+public struct QuotaAccount: Identifiable, Sendable, Equatable {
+    public enum Product: String, Sendable { case claude, codex }
+    public let id: String
+    public let name: String
+    public let product: Product
+    public let usage: CodexUsage?
+
+    public init(id: String, name: String, product: Product, usage: CodexUsage?) {
+        self.id = id
+        self.name = name
+        self.product = product
+        self.usage = usage
+    }
+}
+
+public enum QuotaRanking {
+    /// Accounts with numbers, most headroom first (ties keep input order);
+    /// accounts without numbers are returned separately.
+    public static func rank(_ accounts: [QuotaAccount], now: Date = Date()) -> (ranked: [QuotaAccount], unknown: [QuotaAccount]) {
+        let known = accounts.enumerated().compactMap { i, a in a.usage?.headroom(at: now).map { (i, a, $0) } }
+        let ranked = known.sorted { $0.2 != $1.2 ? $0.2 > $1.2 : $0.0 < $1.0 }.map(\.1)
+        let unknown = accounts.filter { $0.usage?.headroom(at: now) == nil }
+        return (ranked, unknown)
+    }
+
+    /// The account to switch to next: most headroom, and some left at all.
+    public static func suggestion(_ accounts: [QuotaAccount], now: Date = Date()) -> QuotaAccount? {
+        rank(accounts, now: now).ranked.first { ($0.usage?.headroom(at: now) ?? 0) > 0 }
+    }
+
+    /// The account closest to its limit (lowest headroom), if any has numbers.
+    public static func tightest(_ accounts: [QuotaAccount], now: Date = Date()) -> QuotaAccount? {
+        rank(accounts, now: now).ranked.last
+    }
+}

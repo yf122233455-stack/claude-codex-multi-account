@@ -170,10 +170,14 @@ enum SnapshotCases {
                     .frame(maxHeight: .infinity, alignment: .top)
             }
             .environment(\.claudeCode, ClaudeCodeActions(projects: [], open: { _, _ in }, chooseFolder: { _ in }))
+            .environment(\.claudeUsage, ["default": usage(41, 63), "research": usage(93, 88), "business": usage(8, 22)])
+            .environment(\.claudeCLI, ["research": CLISession(usage: CLIUsage(sessions: 2, cpu: 6.4, memMB: 412),
+                                                             cpu: Fixtures.cpuSeries.map { $0 * 0.2 },
+                                                             mem: Fixtures.memSeries.map { $0 * 0.3 })])
         }
-        cases.append(SnapshotCase("shell-overview", size: CGSize(width: 1200, height: 860), tolerance: 0.01) { shell(.overview) })
-        cases.append(SnapshotCase("shell-overview-dark", size: CGSize(width: 1200, height: 860), tolerance: 0.01, scheme: .dark) { shell(.overview) })
-        cases.append(SnapshotCase("shell-claude-dark", size: CGSize(width: 1200, height: 860), tolerance: 0.01, scheme: .dark) { shell(.claude) })
+        cases.append(SnapshotCase("shell-overview", size: CGSize(width: 1200, height: 1640), tolerance: 0.01) { shell(.overview) })
+        cases.append(SnapshotCase("shell-overview-dark", size: CGSize(width: 1200, height: 1640), tolerance: 0.01, scheme: .dark) { shell(.overview) })
+        cases.append(SnapshotCase("shell-claude-dark", size: CGSize(width: 1200, height: 1240), tolerance: 0.01, scheme: .dark) { shell(.claude) })
         cases.append(SnapshotCase("page-claude-only-default", size: CGSize(width: 980, height: 620), tolerance: 0.01) {
             DashboardContent(profiles: Fixtures.all.filter(\.isDefault), cards: cards.filter { $0.stat.isDefault }, scrolls: false,
                              codex: codexModel, page: .claude)
@@ -195,11 +199,11 @@ enum SnapshotCases {
         })
         cases.append(SnapshotCase("shell-codex", size: CGSize(width: 1200, height: 860), tolerance: 0.01) { shell(.codex) })
         // The cool palette.
-        cases.append(SnapshotCase("shell-overview-cool-dark", size: CGSize(width: 1200, height: 860), tolerance: 0.01,
+        cases.append(SnapshotCase("shell-overview-cool-dark", size: CGSize(width: 1200, height: 1640), tolerance: 0.01,
                                   scheme: .dark, palette: .aurora) { shell(.overview) })
-        cases.append(SnapshotCase("shell-overview-cool", size: CGSize(width: 1200, height: 860), tolerance: 0.01,
+        cases.append(SnapshotCase("shell-overview-cool", size: CGSize(width: 1200, height: 1640), tolerance: 0.01,
                                   palette: .aurora) { shell(.overview) })
-        cases.append(SnapshotCase("shell-claude-cool-dark", size: CGSize(width: 1200, height: 860), tolerance: 0.01,
+        cases.append(SnapshotCase("shell-claude-cool-dark", size: CGSize(width: 1200, height: 1240), tolerance: 0.01,
                                   scheme: .dark, palette: .aurora) { shell(.claude) })
         cases.append(SnapshotCase("window-full-codex", size: CGSize(width: 1180, height: 940), tolerance: 0.01) {
             DashboardContent(profiles: Fixtures.all, cards: cards, selection: nil, scrolls: false,

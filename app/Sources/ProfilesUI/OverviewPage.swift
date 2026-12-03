@@ -33,12 +33,33 @@ public struct OverviewPage: View {
         self.onCodexDetails = onCodexDetails
     }
 
+    @Environment(\.claudeUsage) private var claudeUsage
+    @Environment(\.claudeCLI) private var claudeCLI
+
     // MARK: Aggregates
     private var claudeRunning: [ProfileStat] { profiles.filter(\.running) }
     private var codexRunning: [CodexStat] { codex.filter(\.running) }
     private var claudeMem: Double { claudeRunning.reduce(0) { $0 + $1.mem } }
     private var codexMem: Double { codexRunning.reduce(0) { $0 + $1.mem } }
-    private var totalCPU: Double { claudeRunning.reduce(0) { $0 + $1.cpu } + codexRunning.reduce(0) { $0 + $1.cpu } }
+    /// Command-line sessions (Claude Code + Codex CLI), all accounts.
+    private var cliUsages: [CLIUsage] { claudeCLI.values.map(\.usage) + codex.compactMap(\.cli) }
+    private var cliMem: Double { cliUsages.reduce(0) { $0 + $1.memMB } }
+    private var cliSessions: Int { cliUsages.reduce(0) { $0 + $1.sessions } }
+    private var desktopRunning: Int { claudeRunning.count + codexRunning.count }
+    private var totalCPU: Double {
+        claudeRunning.reduce(0) { $0 + $1.cpu } + codexRunning.reduce(0) { $0 + $1.cpu } + cliUsages.reduce(0) { $0 + $1.cpu }
+    }
+    /// Every account, for the quota overview.
+    private var quotaAccounts: [QuotaAccount] {
+        sortProfiles(profiles).map { QuotaAccount(id: "c-" + $0.effSlug, name: $0.displayName, product: .claude,
+                                                  usage: claudeUsage[$0.effSlug]) }
+            + codex.map { QuotaAccount(id: "x-" + $0.id, name: $0.name, product: .codex, usage: $0.usage) }
+    }
+    @Environment(\.snapshotMode) private var snapshotMode
+    /// "Now" for quota math (pinned to the data in snapshots).
+    private var now: Date {
+        snapshotMode ? (quotaAccounts.compactMap { $0.usage?.observedAt }.max() ?? Date()) : Date()
+    }
     private var terminals: Int { profiles.reduce(0) { $0 + $1.ptys } }
     private var worstHandle: (used: Int, max: Int) {
         profiles.max { a, b in
@@ -50,31 +71,15 @@ public struct OverviewPage: View {
         VStack(alignment: .leading, spacing: Theme.Space.xxl) {
             PageHeader(L10n.text("Overview"),
                        summary: L10n.format("%lld accounts · %lld running",
-                                            profiles.count + codex.count, claudeRunning.count + codexRunning.count)) {
+                                            profiles.count + codex.count, desktopRunning + cliSessions)) {
                 EmptyView()
             }
             .entrance(0, distance: 8)
             memoryCard
                 .entrance(1)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: Theme.Space.md)],
-                      alignment: .leading, spacing: Theme.Space.md) {
-                stat(.activity, Theme.mint, L10n.text("Running"), Double(claudeRunning.count + codexRunning.count),
-                     format: { "\(Int($0.rounded()))" },
-                     sub: L10n.format("Claude %lld · Codex %lld", claudeRunning.count, codexRunning.count))
-                    .entrance(2)
-                stat(.cpu, Theme.accent, "CPU", totalCPU, format: { formatCPU(($0 * 10).rounded() / 10) },
-                     sub: L10n.text("per-core sum"))
-                    .entrance(3)
-                stat(.terminal, Theme.secondary, L10n.text("Terminals"), Double(terminals), format: { "\(Int($0.rounded()))" },
-                     sub: L10n.text("in Claude profiles"))
-                    .entrance(4)
-                stat(.handles, leaking.isEmpty ? Theme.text2 : Theme.alert, L10n.text("Handles"), Double(worstHandle.used),
-                     format: { "\(Int($0.rounded()))" },
-                     sub: leaking.isEmpty ? L10n.format("of %lld", worstHandle.max)
-                                          : L10n.format("%lld leaking", leaking.count),
-                     alert: !leaking.isEmpty)
-                    .entrance(5)
-            }
+            statTiles
+            quotaCard
+                .entrance(6)
             runningList
             recentList
             Spacer(minLength: 0)
@@ -82,10 +87,157 @@ public struct OverviewPage: View {
         .accessibilityIdentifier("overview-page")
     }
 
+    // MARK: Stat tiles
+
+    /// Four tiles that always fill the row (two per row when the window is narrow).
+    private var statTiles: some View {
+        let healthy = leaking.isEmpty
+        let tight = QuotaRanking.tightest(quotaAccounts, now: now)
+        let tightLeft = tight?.usage?.headroom(at: now)
+        return ViewThatFits(in: .horizontal) {
+            tileGrid(columns: 4, healthy: healthy, tight: tight, tightLeft: tightLeft)
+                .frame(minWidth: 600)
+            tileGrid(columns: 2, healthy: healthy, tight: tight, tightLeft: tightLeft)
+        }
+    }
+
+    private func tileGrid(columns: Int, healthy: Bool, tight: QuotaAccount?, tightLeft: Double?) -> some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Theme.Space.md), count: columns),
+                  alignment: .leading, spacing: Theme.Space.md) {
+            stat(.activity, Theme.mint, L10n.text("Running"), "\(desktopRunning + cliSessions)",
+                 sub: L10n.format("Desktop %lld · Command line %lld", desktopRunning, cliSessions))
+                .entrance(2)
+            stat(.cpu, Theme.accent, "CPU", formatCPU((totalCPU * 10).rounded() / 10),
+                 sub: L10n.text("per-core sum"))
+                .entrance(3)
+            stat(.handles, healthy ? Theme.mint : Theme.alert, L10n.text("Health"),
+                 healthy ? L10n.text("Normal") : L10n.format("%lld leaking", leaking.count),
+                 sub: L10n.format("%lld terminals · handles %lld/%lld", terminals, worstHandle.used, worstHandle.max),
+                 alert: !healthy)
+                .entrance(4)
+            stat(.clock, (tightLeft ?? 100) < 20 ? Theme.alert : Theme.amber, L10n.text("Tightest quota"),
+                 tightLeft.map { L10n.format("%lld%% left", Int($0.rounded())) } ?? "—",
+                 sub: tight?.name ?? L10n.text("No usage data yet"),
+                 alert: (tightLeft ?? 100) < 20)
+                .entrance(5)
+        }
+    }
+
+    // MARK: Quota overview
+
+    /// Every account's 5-hour / weekly limits side by side, most headroom first,
+    /// with a "use next" pick on top.
+    @ViewBuilder private var quotaCard: some View {
+        let r = QuotaRanking.rank(quotaAccounts, now: now)
+        if !r.ranked.isEmpty {
+            VStack(alignment: .leading, spacing: Theme.Space.md) {
+                HStack(spacing: 8) {
+                    Text(L10n.text("Usage limits")).eyebrow()
+                    Spacer(minLength: 4)
+                    if let next = QuotaRanking.suggestion(quotaAccounts, now: now) {
+                        HStack(spacing: 6) {
+                            Icon(.check, size: 12, style: .outline).foregroundStyle(Theme.mint)
+                            Text(L10n.format("Use next: %@", next.name)).foregroundStyle(Theme.text)
+                            Text(L10n.format("%lld%% left", Int((next.usage?.headroom(at: now) ?? 0).rounded())))
+                                .foregroundStyle(Theme.text3)
+                        }
+                        .font(.system(size: 12, weight: .medium))
+                        .monospacedDigit()
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(Capsule().fill(Theme.mint.opacity(0.12)))
+                        .accessibilityIdentifier("overview-use-next")
+                    } else {
+                        Text(L10n.text("Every account is at its limit"))
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(Theme.alert)
+                    }
+                }
+                VStack(spacing: 0) {
+                    ForEach(Array(r.ranked.enumerated()), id: \.element.id) { i, a in
+                        if i > 0 { Rectangle().fill(Theme.hairline).frame(height: 1) }
+                        quotaRow(a)
+                    }
+                }
+                if !r.unknown.isEmpty {
+                    Text(L10n.format("No usage data yet: %@", r.unknown.map(\.name).joined(separator: ", ")))
+                        .font(.system(size: 11))
+                        .foregroundStyle(Theme.text3)
+                        .lineLimit(2)
+                }
+            }
+            .padding(Theme.Space.lg)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .quietCard()
+            .accessibilityIdentifier("overview-quota")
+        }
+    }
+
+    private func quotaRow(_ a: QuotaAccount) -> some View {
+        let left = a.usage?.headroom(at: now) ?? 0
+        let tint = a.product == .claude ? Theme.accent : Theme.secondary
+        let name = HStack(spacing: Theme.Space.sm) {
+            Text(a.name)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(Theme.text)
+                .lineLimit(1)
+                .layoutPriority(1)
+            Text(a.product == .claude ? "Claude" : "Codex")
+                .font(.system(size: 10.5, weight: .medium))
+                .foregroundStyle(tint)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 2)
+                .background(Capsule().fill(tint.opacity(0.13)))
+                .fixedSize()
+        }
+        let remaining = Text(L10n.format("%lld%% left", Int(left.rounded())))
+            .font(.system(size: 12, weight: .semibold))
+            .monospacedDigit()
+            .foregroundStyle(left < 20 ? Theme.alert : (left < 40 ? Theme.amber : Theme.text))
+            .fixedSize()
+        // Wide: name, both windows, what's left. Narrow: name and what's left.
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: Theme.Space.md) {
+                name.fixedSize()
+                Spacer(minLength: Theme.Space.md)
+                if let w = a.usage?.primary { miniBar(L10n.text("5h"), w) }
+                if let w = a.usage?.secondary { miniBar(L10n.text("Week"), w) }
+                remaining.frame(minWidth: 76, alignment: .trailing)
+            }
+            HStack(spacing: Theme.Space.md) {
+                name
+                Spacer(minLength: Theme.Space.sm)
+                remaining
+            }
+        }
+        .padding(.vertical, 8)
+    }
+
+    private func miniBar(_ label: String, _ w: CodexUsage.Window) -> some View {
+        let used = w.used(at: now)
+        return HStack(spacing: 6) {
+            Text(label)
+                .font(.system(size: 10.5))
+                .foregroundStyle(Theme.text3)
+                .frame(width: 34, alignment: .trailing)
+            ZStack(alignment: .leading) {
+                Capsule().fill(Theme.hairline)
+                Capsule().fill(CodexUsageView.tint(used))
+                    .frame(width: max(used > 0 ? 3 : 0, 90 * used / 100))
+            }
+            .frame(width: 90, height: 4)
+            Text("\(Int(used.rounded()))%")
+                .font(.system(size: 11))
+                .monospacedDigit()
+                .foregroundStyle(Theme.text2)
+                .frame(width: 34, alignment: .trailing)
+        }
+    }
+
     // MARK: Hero card
 
     private var memoryCard: some View {
-        let used = claudeMem + codexMem
+        let used = claudeMem + codexMem + cliMem
         let total = max(totalMemoryMB, used, 1)
         return VStack(alignment: .leading, spacing: Theme.Space.md) {
             Text(L10n.text("Memory")).eyebrow()
@@ -109,6 +261,12 @@ public struct OverviewPage: View {
                                                   startPoint: .leading, endPoint: .trailing))
                         .frame(width: max(w * codexMem / total, codexMem > 0 ? 4 : 0))
                         .shadow(color: Theme.secondary.opacity(0.55), radius: 5)
+                    if cliMem > 0 {
+                        Capsule().fill(LinearGradient(colors: [Theme.mint.opacity(0.7), Theme.mint],
+                                                      startPoint: .leading, endPoint: .trailing))
+                            .frame(width: max(w * cliMem / total, 4))
+                            .shadow(color: Theme.mint.opacity(0.45), radius: 5)
+                    }
                     Capsule().fill(Theme.surface3)
                 }
             } }
@@ -116,6 +274,7 @@ public struct OverviewPage: View {
             HStack(spacing: Theme.Space.lg) {
                 legend(Theme.cpuLine, "Claude", formatMemoryMB(claudeMem))
                 legend(Theme.memLine, "Codex", formatMemoryMB(codexMem))
+                if cliMem > 0 { legend(Theme.mint, L10n.text("Command line"), formatMemoryMB(cliMem)) }
             }
         }
         .padding(Theme.Space.xl)
@@ -140,20 +299,19 @@ public struct OverviewPage: View {
         .font(.system(size: 11))
     }
 
-    private func stat(_ icon: RIcon, _ tint: Color, _ label: String, _ value: Double,
-                      format: @escaping (Double) -> String, sub: String,
-                      alert: Bool = false) -> some View {
+    private func stat(_ icon: RIcon, _ tint: Color, _ label: String, _ value: String,
+                      sub: String, alert: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 Icon(icon, size: 14, style: .outline).foregroundStyle(tint)
                 Text(label).eyebrow()
             }
-            Text(format(value))
+            Text(value)
                 .font(.figure(28))
                 .monospacedDigit()
-                .foregroundStyle(Theme.text)
+                .foregroundStyle(alert ? Theme.alert : Theme.text)
                 .lineLimit(1)
-                .minimumScaleFactor(0.7)
+                .minimumScaleFactor(0.6)
             HStack(spacing: 5) {
                 if alert { Circle().fill(Theme.alert).frame(width: 6, height: 6) }
                 Text(sub)
@@ -176,6 +334,8 @@ public struct OverviewPage: View {
         let product: String
         let detail: String
         let running: Bool
+        /// A command-line session (no window to show).
+        var cli: Bool = false
         let open: () -> Void
         let details: () -> Void
     }
@@ -189,7 +349,24 @@ public struct OverviewPage: View {
             Entry(id: "x-" + s.id, name: s.name, product: "Codex",
                   detail: "\(formatCPU(s.cpu)) CPU · \(formatMemoryMB(s.mem))", running: true,
                   open: { onCodexOpen(s.id) }, details: { onCodexDetails(s.id) })
+        } + sortProfiles(profiles).compactMap { s in
+            claudeCLI[s.effSlug].map { c in
+                Entry(id: "cc-" + s.effSlug, name: s.displayName, product: "Claude Code",
+                      detail: cliDetail(c.usage), running: true, cli: true,
+                      open: {}, details: { onDetails(s.effSlug) })
+            }
+        } + codex.compactMap { s in
+            s.cli.map { c in
+                Entry(id: "xc-" + s.id, name: s.name, product: "Codex CLI",
+                      detail: cliDetail(c), running: true, cli: true,
+                      open: {}, details: { onCodexDetails(s.id) })
+            }
         }
+    }
+
+    private func cliDetail(_ u: CLIUsage) -> String {
+        let sessions = u.sessions > 1 ? L10n.format("%lld sessions", u.sessions) + " · " : ""
+        return sessions + "\(formatCPU(u.cpu)) CPU · \(formatMemoryMB(u.memMB))"
     }
 
     private var recentEntries: [Entry] {
@@ -234,7 +411,7 @@ public struct OverviewPage: View {
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(Theme.text)
                         .lineLimit(1)
-                    let tint = e.product == "Claude" ? Theme.accent : Theme.secondary
+                    let tint = e.cli ? Theme.mint : (e.product == "Claude" ? Theme.accent : Theme.secondary)
                     Text(e.product)
                         .font(.system(size: 10.5, weight: .medium))
                         .foregroundStyle(tint)
@@ -247,8 +424,12 @@ public struct OverviewPage: View {
                         .monospacedDigit()
                         .foregroundStyle(Theme.text3)
                         .lineLimit(1)
-                    if e.running {
+                    if e.running && !e.cli {
                         ActionCircle(.window, L10n.text("Show Window"), action: e.open)
+                    } else if e.cli {
+                        Icon(.terminal, size: 14, style: .outline)
+                            .foregroundStyle(Theme.text3)
+                            .frame(width: 30, height: 30)
                     }
                     ActionCircle(.chevronRight, L10n.text("Details"), action: e.details)
                 }
