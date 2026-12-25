@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// When true, views render deterministically for `ImageRenderer` golden PNGs:
-/// no breathing pulse, no `.animation`, plain (non-`contentTransition`) numbers.
+/// no entrance or fill tweens, no `.animation`, plain (non-`contentTransition`) numbers.
 /// Threaded through `.environment(\.snapshotMode, true)` by the snapshot harness.
 public struct SnapshotModeKey: EnvironmentKey {
     public static let defaultValue = false

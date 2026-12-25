@@ -92,7 +92,7 @@ public struct HeroTrend: View {
         .chartXAxis(.hidden)
         .chartYAxis(.hidden)
         .chartLegend(.hidden)
-        .animation(Motion.power2Out(0.6), value: series)
+        // No `.animation`: it re-ran on every 2s tick and cost ~15% of a core.
         .accessibilityHidden(true)
     }
 }

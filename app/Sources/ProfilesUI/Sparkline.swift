@@ -56,7 +56,7 @@ public struct Sparkline: View {
         .chartYAxis(.hidden)
         .chartLegend(.hidden)
         .frame(height: 34)
-        .animation(Motion.power2Out(0.6), value: values)
+        // No `.animation`: it re-ran on every 2s tick and cost ~15% of a core.
         .accessibilityHidden(true)
     }
 }
