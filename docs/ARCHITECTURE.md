@@ -154,7 +154,8 @@ how it talks to the engine and raises windows.
   reports success. This is a real typed boundary — no string-polling bridge.
 
 - **Live polling.** The `@Observable StatsStore` (in `ProfilesCore`) runs
-  `engine.sh stats` every 2 seconds on a `PollClock`, keeps a 30-point rolling
+  `engine.sh stats` every 2 seconds (every 30 while no window can be seen, with an
+  immediate refresh when one reappears; see `VisibilityClock`), keeps a 30-point rolling
   CPU/memory history per profile for the sparklines and hero charts, and drives
   the leak gauge through the `PtmxHysteresis` state machine. One store instance
   is shared by the window scene and the `MenuBarExtra`, so their running dots

@@ -7,7 +7,7 @@ import ProfilesUI
 struct ProfilesApp: App {
     @State private var store = StatsStore(
         engine: EngineClient(enginePath: resolveEnginePath()),
-        clock: RealClock()
+        clock: WindowVisibility.shared.clock
     )
     @State private var codexAccounts = CodexAccounts()
     /// Claude Code per profile (Terminal + shared conversation history).
@@ -124,6 +124,7 @@ struct ProfilesApp: App {
             .id(palette)
             .onAppear {
                 routingEnabled = URLRouter.isEnabled()
+                WindowVisibility.shared.start()
                 store.start()
                 // Deliver `claude://` links (and any that launched us) to the router.
                 let routed = store
